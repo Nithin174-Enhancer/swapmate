@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#F5F5F4"/>
+  <circle cx="400" cy="300" r="190" fill="#0D9488" fill-opacity="0.09"/>
+  <circle cx="400" cy="300" r="135" fill="#0D9488" fill-opacity="0.08"/>
+  
+    <path d="M200 410 L360 205 L440 205 L600 410 Z" fill="#0D9488" fill-opacity="0.88" stroke="#1C1917" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M325 410 L400 250 L475 410 Z" fill="#FAFAF9" stroke="#1C1917" stroke-width="4" stroke-linejoin="round"/>
+    <line x1="400" y1="250" x2="400" y2="410" stroke="#1C1917" stroke-width="4"/>
+    <line x1="175" y1="410" x2="625" y2="410" stroke="#1C1917" stroke-width="6" stroke-linecap="round"/>
+  
+  <text x="400" y="540" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="500" fill="#57534E" letter-spacing="0.04em">REI HALF DOME 2P TENT</text>
+</svg>

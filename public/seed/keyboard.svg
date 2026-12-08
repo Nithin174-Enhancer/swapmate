@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#F5F5F4"/>
+  <circle cx="400" cy="300" r="190" fill="#0D9488" fill-opacity="0.09"/>
+  <circle cx="400" cy="300" r="135" fill="#0D9488" fill-opacity="0.08"/>
+  
+    <rect x="170" y="205" width="460" height="190" rx="20" fill="#292524" stroke="#1C1917" stroke-width="5"/>
+    <rect x="195" y="228" width="410" height="144" rx="10" fill="#44403C"/>
+    <rect x="208" y="240" width="31" height="26" rx="5" fill="#0D9488"/><rect x="247" y="240" width="31" height="26" rx="5" fill="#FAFAF9"/><rect x="286" y="240" width="31" height="26" rx="5" fill="#FAFAF9"/><rect x="325" y="240" width="31" height="26" rx="5" fill="#FAFAF9"/><rect x="364" y="240" width="31" height="26" rx="5" fill="#FAFAF9"/><rect x="403" y="240" width="31" height="26" rx="5" fill="#FAFAF9"/><rect x="442" y="240" width="31" height="26" rx="5" fill="#FAFAF9"/><rect x="481" y="240" width="31" height="26" rx="5" fill="#FAFAF9"/><rect x="520" y="240" width="31" height="26" rx="5" fill="#FAFAF9"/><rect x="559" y="240" width="31" height="26" rx="5" fill="#FAFAF9"/>
+    <rect x="208" y="274" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="247" y="274" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="286" y="274" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="325" y="274" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="364" y="274" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="403" y="274" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="442" y="274" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="481" y="274" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="520" y="274" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="559" y="274" width="31" height="26" rx="5" fill="#E7E5E4"/>
+    <rect x="208" y="308" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="247" y="308" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="286" y="308" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="325" y="308" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="364" y="308" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="403" y="308" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="442" y="308" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="481" y="308" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="520" y="308" width="31" height="26" rx="5" fill="#E7E5E4"/><rect x="559" y="308" width="31" height="26" rx="5" fill="#E7E5E4"/>
+    <rect x="208" y="342" width="70" height="22" rx="5" fill="#A8A29E"/>
+    <rect x="286" y="342" width="188" height="22" rx="5" fill="#FAFAF9"/>
+    <rect x="482" y="342" width="116" height="22" rx="5" fill="#0D9488"/>
+  
+  <text x="400" y="540" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="500" fill="#57534E" letter-spacing="0.04em">KEYCHRON K2 MECHANICAL</text>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#F5F5F4"/>
+  <circle cx="400" cy="300" r="190" fill="#0D9488" fill-opacity="0.09"/>
+  <circle cx="400" cy="300" r="135" fill="#0D9488" fill-opacity="0.08"/>
+  
+    <rect x="310" y="405" width="180" height="24" rx="12" fill="#D6B88D" stroke="#1C1917" stroke-width="5"/>
+    <path d="M400 405 V255 L465 185" stroke="#B45309" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M430 165 L525 225 L495 255 L415 200 Z" fill="#0D9488" stroke="#1C1917" stroke-width="5" stroke-linejoin="round"/>
+    <circle cx="465" cy="242" r="16" fill="#FDE68A"/>
+  
+  <text x="400" y="540" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="500" fill="#57534E" letter-spacing="0.04em">BRASS & OAK DESK LAMP</text>
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#F5F5F4"/>
+  <circle cx="400" cy="300" r="190" fill="#0D9488" fill-opacity="0.09"/>
+  <circle cx="400" cy="300" r="135" fill="#0D9488" fill-opacity="0.08"/>
+  
+    <path d="M365 250 C315 250 285 288 295 330 C272 365 282 435 350 450 L450 450 C518 435 528 365 505 330 C515 288 485 250 435 250 Z" fill="#D6B88D" stroke="#1C1917" stroke-width="5"/>
+    <circle cx="400" cy="332" r="36" fill="#292524" stroke="#1C1917" stroke-width="4"/>
+    <rect x="387" y="105" width="26" height="190" rx="5" fill="#78350F" stroke="#1C1917" stroke-width="4"/>
+    <rect x="378" y="88" width="44" height="36" rx="7" fill="#57534E" stroke="#1C1917" stroke-width="4"/>
+    <rect x="364" y="400" width="72" height="16" rx="5" fill="#1C1917"/>
+    <line x1="394" y1="124" x2="394" y2="400" stroke="#FAFAF9" stroke-width="2"/>
+    <line x1="400" y1="124" x2="400" y2="400" stroke="#FAFAF9" stroke-width="2"/>
+    <line x1="406" y1="124" x2="406" y2="400" stroke="#FAFAF9" stroke-width="2"/>
+  
+  <text x="400" y="540" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="500" fill="#57534E" letter-spacing="0.04em">YAMAHA FG800 ACOUSTIC</text>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#F5F5F4"/>
+  <circle cx="400" cy="300" r="190" fill="#0D9488" fill-opacity="0.09"/>
+  <circle cx="400" cy="300" r="135" fill="#0D9488" fill-opacity="0.08"/>
+  
+    <rect x="200" y="190" width="400" height="225" rx="18" fill="#E7E5E4" stroke="#1C1917" stroke-width="5"/>
+    <circle cx="365" cy="302" r="92" fill="#1C1917"/>
+    <circle cx="365" cy="302" r="30" fill="#0D9488"/>
+    <circle cx="365" cy="302" r="7" fill="#FAFAF9"/>
+    <circle cx="530" cy="235" r="18" fill="#57534E" stroke="#1C1917" stroke-width="4"/>
+    <path d="M530 235 L475 340 L452 355" stroke="#1C1917" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="515" y="360" width="45" height="22" rx="6" fill="#0D9488"/>
+  
+  <text x="400" y="540" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="500" fill="#57534E" letter-spacing="0.04em">AUDIO-TECHNICA TURNTABLE</text>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#F5F5F4"/>
+  <circle cx="400" cy="300" r="190" fill="#0D9488" fill-opacity="0.09"/>
+  <circle cx="400" cy="300" r="135" fill="#0D9488" fill-opacity="0.08"/>
+  
+    <path d="M255 280 H545 V380 C545 415 510 435 400 435 C290 435 255 415 255 380 Z" fill="#0D9488" stroke="#1C1917" stroke-width="5"/>
+    <path d="M225 292 H255 M545 292 H575" stroke="#1C1917" stroke-width="10" stroke-linecap="round"/>
+    <path d="M248 275 C248 232 315 215 400 215 C485 215 552 232 552 275 Z" fill="#14B8A6" stroke="#1C1917" stroke-width="5"/>
+    <rect x="382" y="192" width="36" height="22" rx="8" fill="#E7E5E4" stroke="#1C1917" stroke-width="4"/>
+  
+  <text x="400" y="540" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="18" font-weight="500" fill="#57534E" letter-spacing="0.04em">LE CREUSET 5.5 QT DUTCH OVEN</text>
+</svg>
