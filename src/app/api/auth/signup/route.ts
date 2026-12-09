@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/utils";
 import { signupSchema } from "@/lib/validations";
-import { localSignUp } from "@/lib/data/local-store";
 
 export async function POST(request: Request) {
   try {
@@ -15,26 +13,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const { fullName, email, password } = parsed.data;
-    const origin = new URL(request.url).origin;
-
-    if (!isSupabaseConfigured()) {
-      const { user, verificationToken } = localSignUp({ fullName, email, password });
-      const verificationUrl = `${origin}/auth/callback?demo_token=${encodeURIComponent(
-        verificationToken
-      )}&next=/dashboard`;
-
-      return NextResponse.json({
-        needsEmailVerification: true,
-        email: user.email,
-        demoVerificationUrl: verificationUrl,
-      });
-    }
-
     const supabase = await createClient();
     if (!supabase) {
-      return NextResponse.json({ error: "Auth service unavailable." }, { status: 500 });
+      return NextResponse.json(
+        {
+          error:
+            "Supabase Auth is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local.",
+        },
+        { status: 503 }
+      );
     }
+
+    const { fullName, email, password } = parsed.data;
+    const origin = new URL(request.url).origin;
 
     const { data, error } = await supabase.auth.signUp({
       email,

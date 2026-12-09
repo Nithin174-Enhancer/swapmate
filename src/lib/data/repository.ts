@@ -5,7 +5,6 @@ import {
   localCreateItem,
   localCreateSwapRequest,
   localDeleteItem,
-  localGetCurrentUser,
   localGetDashboardData,
   localGetItemById,
   localGetItems,
@@ -60,7 +59,7 @@ function mapSupabaseItem(row: Record<string, unknown>): ItemWithOwner {
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
   if (!isSupabaseConfigured()) {
-    return localGetCurrentUser();
+    return null;
   }
 
   const supabase = await createClient();
@@ -75,18 +74,26 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     .from("profiles")
     .select("*")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
+
+  const fallbackName =
+    (user.user_metadata?.full_name as string) ||
+    (user.user_metadata?.name as string) ||
+    user.email?.split("@")[0] ||
+    "SwapMate User";
+
+  const fallbackAvatar =
+    (user.user_metadata?.avatar_url as string) ||
+    (user.user_metadata?.picture as string) ||
+    null;
 
   return {
     id: user.id,
     email: user.email || "",
     profile: profile || {
       id: user.id,
-      full_name:
-        (user.user_metadata?.full_name as string) ||
-        user.email?.split("@")[0] ||
-        "SwapMate User",
-      avatar_url: (user.user_metadata?.avatar_url as string) || null,
+      full_name: fallbackName,
+      avatar_url: fallbackAvatar,
       location: "",
       created_at: user.created_at,
     },
@@ -461,12 +468,15 @@ export async function updateProfile(userId: string, input: ProfileInput): Promis
 
   const { data, error } = await supabase
     .from("profiles")
-    .update({
-      full_name: input.full_name,
-      location: input.location?.trim() || "",
-      avatar_url: input.avatar_url?.trim() || null,
-    })
-    .eq("id", userId)
+    .upsert(
+      {
+        id: userId,
+        full_name: input.full_name,
+        location: input.location?.trim() || "",
+        avatar_url: input.avatar_url?.trim() || null,
+      },
+      { onConflict: "id" }
+    )
     .select("*")
     .single();
 

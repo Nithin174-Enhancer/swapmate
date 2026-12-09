@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { createClient } from "@/lib/supabase/client";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -37,10 +38,15 @@ function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { refreshAuth } = useAuth();
-  const redirectTo = searchParams.get("redirectTo") || "/dashboard";
+  const redirectParam = searchParams.get("redirectTo") || "/dashboard";
+  const redirectTo =
+    redirectParam.startsWith("/") && !redirectParam.startsWith("//")
+      ? redirectParam
+      : "/dashboard";
+  const urlError = searchParams.get("error");
 
   const [showPassword, setShowPassword] = React.useState(false);
-  const [serverError, setServerError] = React.useState<string | null>(null);
+  const [serverError, setServerError] = React.useState<string | null>(urlError);
   const [googleLoading, setGoogleLoading] = React.useState(false);
   const [forgotOpen, setForgotOpen] = React.useState(false);
 
@@ -70,8 +76,7 @@ function LoginFormContent() {
 
       await refreshAuth();
       toast.success("Welcome back to SwapMate!");
-      const safeTarget = redirectTo.startsWith("/") ? redirectTo : "/dashboard";
-      router.push(safeTarget);
+      router.push(redirectTo);
       router.refresh();
     } catch {
       setServerError("Something went wrong. Please try again.");
@@ -82,26 +87,40 @@ function LoginFormContent() {
     setGoogleLoading(true);
     setServerError(null);
     try {
-      const res = await fetch(
-        `/api/auth/google?next=${encodeURIComponent(redirectTo)}`,
-        { method: "POST" }
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        setServerError(data.error || "Could not start Google sign-in.");
+      const supabase = createClient();
+      if (!supabase) {
+        setServerError(
+          "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local."
+        );
+        setGoogleLoading(false);
         return;
       }
-      if (data.url) {
+
+      const callbackUrl = `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+        redirectTo
+      )}`;
+
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: callbackUrl,
+          queryParams: {
+            prompt: "select_account",
+          },
+        },
+      });
+
+      if (error) {
+        setServerError(error.message);
+        setGoogleLoading(false);
+        return;
+      }
+
+      if (data?.url) {
         window.location.assign(data.url);
-        return;
       }
-      await refreshAuth();
-      toast.success("Signed in with Google!");
-      router.push(data.redirectTo || redirectTo);
-      router.refresh();
     } catch {
       setServerError("Could not connect to Google sign-in.");
-    } finally {
       setGoogleLoading(false);
     }
   };

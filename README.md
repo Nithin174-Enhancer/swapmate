@@ -40,8 +40,6 @@ A clean, modern peer-to-peer platform where community members list products they
    - `SUPABASE_SERVICE_ROLE_KEY` (only needed to run the seed script)
    - `NEXT_PUBLIC_SITE_URL` (`http://localhost:3000` locally, or your Vercel URL in production)
 
-   > **Note:** If Supabase environment variables are not configured, SwapMate automatically runs in a local preview mode (using an HMAC-signed HTTP-only cookie and a temporary local JSON store pre-loaded with the 12 sample items) so you can explore and test all flows immediately.
-
 3. **Set up the Supabase database & storage:**
    - Open your Supabase project's **SQL Editor**.
    - Paste and run the contents of [`supabase/schema.sql`](supabase/schema.sql).

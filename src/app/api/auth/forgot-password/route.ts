@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/utils";
 import { forgotPasswordSchema } from "@/lib/validations";
 
 export async function POST(request: Request) {
@@ -14,15 +13,15 @@ export async function POST(request: Request) {
       );
     }
 
-    if (!isSupabaseConfigured()) {
-      return NextResponse.json({
-        message: `If an account exists for ${parsed.data.email}, a password reset link has been sent.`,
-      });
-    }
-
     const supabase = await createClient();
     if (!supabase) {
-      return NextResponse.json({ error: "Auth unavailable." }, { status: 500 });
+      return NextResponse.json(
+        {
+          error:
+            "Supabase Auth is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local.",
+        },
+        { status: 503 }
+      );
     }
 
     const origin = new URL(request.url).origin;

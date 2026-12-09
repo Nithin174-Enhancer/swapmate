@@ -19,6 +19,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { createClient } from "@/lib/supabase/client";
 import { cn, getPasswordStrength } from "@/lib/utils";
 import { signupSchema, type SignupInput } from "@/lib/validations";
 
@@ -28,10 +29,7 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(null);
   const [googleLoading, setGoogleLoading] = React.useState(false);
-  const [verificationState, setVerificationState] = React.useState<{
-    email: string;
-    demoVerificationUrl?: string;
-  } | null>(null);
+  const [verificationEmail, setVerificationEmail] = React.useState<string | null>(null);
 
   const form = useForm<SignupInput>({
     resolver: zodResolver(signupSchema),
@@ -62,10 +60,7 @@ export default function SignupPage() {
       }
 
       if (data.needsEmailVerification) {
-        setVerificationState({
-          email: data.email,
-          demoVerificationUrl: data.demoVerificationUrl,
-        });
+        setVerificationEmail(data.email);
         toast.success("Account created! Please verify your email.");
         return;
       }
@@ -83,25 +78,38 @@ export default function SignupPage() {
     setGoogleLoading(true);
     setServerError(null);
     try {
-      const res = await fetch("/api/auth/google?next=/dashboard", {
-        method: "POST",
+      const supabase = createClient();
+      if (!supabase) {
+        setServerError(
+          "Supabase is not configured. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local."
+        );
+        setGoogleLoading(false);
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+            "/dashboard"
+          )}`,
+          queryParams: {
+            prompt: "select_account",
+          },
+        },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setServerError(data.error || "Could not start Google sign-in.");
+
+      if (error) {
+        setServerError(error.message);
+        setGoogleLoading(false);
         return;
       }
-      if (data.url) {
+
+      if (data?.url) {
         window.location.assign(data.url);
-        return;
       }
-      await refreshAuth();
-      toast.success("Account connected with Google!");
-      router.push(data.redirectTo || "/dashboard");
-      router.refresh();
     } catch {
       setServerError("Could not connect to Google.");
-    } finally {
       setGoogleLoading(false);
     }
   };
@@ -110,7 +118,7 @@ export default function SignupPage() {
     <div className="mx-auto grid min-h-[calc(100vh-8rem)] max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:px-8 animate-fade-in">
       <div className="flex justify-center">
         <Card className="w-full max-w-md border-stone-200/80 shadow-sm">
-          {verificationState ? (
+          {verificationEmail ? (
             <CardContent className="space-y-5 p-8 text-center">
               <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-[#0D9488] dark:bg-teal-950/60 dark:text-teal-400">
                 <MailCheck className="h-7 w-7" />
@@ -122,27 +130,12 @@ export default function SignupPage() {
                 <p className="text-sm text-stone-600 dark:text-stone-400">
                   We&apos;ve sent a verification link to{" "}
                   <span className="font-medium text-stone-900 dark:text-stone-100">
-                    {verificationState.email}
+                    {verificationEmail}
                   </span>
-                  . Click the link to confirm your account and open your dashboard.
+                  . Click the link in your inbox to confirm your account and open your
+                  dashboard.
                 </p>
               </div>
-
-              {verificationState.demoVerificationUrl && (
-                <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-left dark:border-teal-900 dark:bg-teal-950/30">
-                  <p className="text-xs font-medium text-teal-900 dark:text-teal-200">
-                    Local preview mode
-                  </p>
-                  <p className="mt-1 text-xs text-teal-800/80 dark:text-teal-300/80">
-                    Click below to simulate opening the verification email link.
-                  </p>
-                  <Button asChild size="sm" className="mt-3 w-full">
-                    <a href={verificationState.demoVerificationUrl}>
-                      Verify email &amp; continue to dashboard
-                    </a>
-                  </Button>
-                </div>
-              )}
 
               <Button asChild variant="outline" className="w-full">
                 <Link href="/login">Back to log in</Link>
