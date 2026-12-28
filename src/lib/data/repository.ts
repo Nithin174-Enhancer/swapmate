@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/utils";
-import { SEED_ITEMS, SEED_PROFILES } from "@/lib/constants";
+import { SwapWorkflowError, toSwapWorkflowError } from "@/lib/swap-errors";
 import {
   localCreateItem,
   localCreateSwapRequest,
@@ -10,18 +10,18 @@ import {
   localGetItems,
   localGetSavedItemIds,
   localGetUserItems,
+  localPerformSwapAction,
   localToggleSavedItem,
   localUpdateItem,
   localUpdateProfile,
-  localUpdateSwapRequestStatus,
 } from "@/lib/data/local-store";
 import type {
   AuthUser,
   ItemStatus,
   ItemWithOwner,
   Profile,
+  SwapAction,
   SwapRequest,
-  SwapRequestStatus,
   SwapRequestWithDetails,
 } from "@/types/database";
 import type { ItemInput, ProfileInput, SwapRequestInput } from "@/lib/validations";
@@ -152,18 +152,7 @@ export async function getItems(filters?: {
 
   const { data, error } = await query;
   if (error || !data) {
-    return SEED_ITEMS.slice(0, filters?.limit || SEED_ITEMS.length).map((item) => {
-      const owner = SEED_PROFILES.find((p) => p.id === item.owner_id)!;
-      return {
-        ...item,
-        owner: {
-          id: owner.id,
-          full_name: owner.full_name,
-          avatar_url: owner.avatar_url,
-          location: owner.location,
-        },
-      };
-    });
+    throw new Error(error?.message || "Failed to load marketplace items.");
   }
 
   return data.map((row) => mapSupabaseItem(row as Record<string, unknown>));
@@ -338,30 +327,148 @@ export async function toggleSavedItem(
   return { saved: true };
 }
 
+function mapSupabaseSwapRequest(row: Record<string, unknown>): SwapRequestWithDetails {
+  const itemRaw = (row.item || {}) as Record<string, unknown>;
+  const ownerRaw = itemRaw.owner as Record<string, unknown> | null | undefined;
+  const requesterRaw = (row.requester || {}) as Record<string, unknown>;
+  const offeredRaw = row.offered_item as Record<string, unknown> | null | undefined;
+
+  const owner = ownerRaw
+    ? {
+        id: String(ownerRaw.id),
+        full_name: String(ownerRaw.full_name || "Community Member"),
+        avatar_url: ownerRaw.avatar_url ? String(ownerRaw.avatar_url) : null,
+        location: String(ownerRaw.location || ""),
+      }
+    : undefined;
+
+  const createdAt = String(row.created_at);
+  const defaultExpiry = new Date(new Date(createdAt).getTime() + 60 * 60 * 1000).toISOString();
+
+  return {
+    id: String(row.id),
+    item_id: String(row.item_id),
+    requester_id: String(row.requester_id),
+    offered_item_id: row.offered_item_id ? String(row.offered_item_id) : null,
+    request_type: (row.request_type || itemRaw.listing_type || "Swap") as SwapRequest["request_type"],
+    message: String(row.message || ""),
+    status: row.status as SwapRequest["status"],
+    created_at: createdAt,
+    expires_at: row.expires_at ? String(row.expires_at) : defaultExpiry,
+    owner_handover_confirmed_at: row.owner_handover_confirmed_at
+      ? String(row.owner_handover_confirmed_at)
+      : null,
+    requester_handover_confirmed_at: row.requester_handover_confirmed_at
+      ? String(row.requester_handover_confirmed_at)
+      : null,
+    owner_return_confirmed_at: row.owner_return_confirmed_at
+      ? String(row.owner_return_confirmed_at)
+      : null,
+    requester_return_confirmed_at: row.requester_return_confirmed_at
+      ? String(row.requester_return_confirmed_at)
+      : null,
+    completed_at: row.completed_at ? String(row.completed_at) : null,
+    expired_at: row.expired_at ? String(row.expired_at) : null,
+    item: {
+      id: String(itemRaw.id || row.item_id),
+      title: String(itemRaw.title || "Item"),
+      images: Array.isArray(itemRaw.images) ? itemRaw.images.map(String) : [],
+      listing_type: (itemRaw.listing_type || row.request_type || "Swap") as SwapRequest["request_type"],
+      owner_id: String(itemRaw.owner_id || ""),
+      location: String(itemRaw.location || ""),
+      status: (itemRaw.status as ItemStatus) || "available",
+      owner,
+    },
+    requester: {
+      id: String(requesterRaw.id || row.requester_id),
+      full_name: String(requesterRaw.full_name || "Community Member"),
+      avatar_url: requesterRaw.avatar_url ? String(requesterRaw.avatar_url) : null,
+      location: String(requesterRaw.location || ""),
+    },
+    offered_item: offeredRaw
+      ? {
+          id: String(offeredRaw.id),
+          title: String(offeredRaw.title || "Offered item"),
+          images: Array.isArray(offeredRaw.images) ? offeredRaw.images.map(String) : [],
+          condition: offeredRaw.condition as ItemWithOwner["condition"],
+          status: (offeredRaw.status as ItemStatus) || "available",
+        }
+      : null,
+    owner,
+  };
+}
+
 export async function createSwapRequest(
   userId: string,
   input: SwapRequestInput
 ): Promise<SwapRequest> {
   if (!isSupabaseConfigured()) {
-    return localCreateSwapRequest(userId, input);
+    try {
+      return localCreateSwapRequest(userId, input);
+    } catch (err) {
+      throw toSwapWorkflowError(err, "Failed to send swap request.");
+    }
   }
 
   const supabase = await createClient();
-  if (!supabase) throw new Error("Supabase client unavailable.");
+  if (!supabase) throw new SwapWorkflowError("Supabase client unavailable.", 503);
+
+  const target = await getItemById(input.item_id);
+  if (!target) {
+    throw new SwapWorkflowError("Requested item not found.", 404);
+  }
+  if (target.owner_id === userId) {
+    throw new SwapWorkflowError("You cannot send a request on your own item.", 400);
+  }
+  if (target.status !== "available") {
+    throw new SwapWorkflowError("This item is not currently available.", 409);
+  }
+
+  const offeredItemId = input.offered_item_id?.trim() || null;
+
+  if (target.listing_type === "Swap") {
+    if (!offeredItemId) {
+      throw new SwapWorkflowError(
+        "A Swap request requires selecting one of your available items to offer.",
+        400
+      );
+    }
+    if (offeredItemId === target.id) {
+      throw new SwapWorkflowError("You cannot offer the same item.", 400);
+    }
+    const offered = await getItemById(offeredItemId);
+    if (!offered) {
+      throw new SwapWorkflowError("Offered item not found.", 404);
+    }
+    if (offered.owner_id !== userId) {
+      throw new SwapWorkflowError("You can only offer an item that you own.", 403);
+    }
+    if (offered.status !== "available") {
+      throw new SwapWorkflowError("Your offered item is not currently available.", 409);
+    }
+  } else if (offeredItemId) {
+    throw new SwapWorkflowError(
+      "An offered item can only be attached to Swap requests.",
+      400
+    );
+  }
 
   const { data, error } = await supabase
     .from("swap_requests")
     .insert({
       item_id: input.item_id,
       requester_id: userId,
-      offered_item_id: input.offered_item_id || null,
+      offered_item_id: offeredItemId,
+      request_type: target.listing_type,
       message: input.message,
       status: "pending",
     })
     .select("*")
     .single();
 
-  if (error || !data) throw new Error(error?.message || "Failed to send swap request.");
+  if (error || !data) {
+    throw toSwapWorkflowError(error, "Failed to send swap request.");
+  }
   return data as SwapRequest;
 }
 
@@ -384,7 +491,7 @@ export async function getDashboardData(userId: string): Promise<{
   const myIds = myListings.map((i) => i.id);
 
   const selectReq =
-    "*, item:items!swap_requests_item_id_fkey(id, title, images, listing_type, owner_id, location), requester:profiles!swap_requests_requester_id_fkey(id, full_name, avatar_url, location), offered_item:items!swap_requests_offered_item_id_fkey(id, title, images, condition)";
+    "*, item:items!swap_requests_item_id_fkey(id, title, images, listing_type, owner_id, location, status, owner:profiles!items_owner_id_fkey(id, full_name, avatar_url, location)), requester:profiles!swap_requests_requester_id_fkey(id, full_name, avatar_url, location), offered_item:items!swap_requests_offered_item_id_fkey(id, title, images, condition, status)";
 
   const [{ data: incoming }, { data: outgoing }, { data: savedRows }] = await Promise.all([
     myIds.length > 0
@@ -414,45 +521,39 @@ export async function getDashboardData(userId: string): Promise<{
 
   return {
     myListings,
-    incomingRequests: (incoming || []) as unknown as SwapRequestWithDetails[],
-    outgoingRequests: (outgoing || []) as unknown as SwapRequestWithDetails[],
+    incomingRequests: (incoming || []).map((row) =>
+      mapSupabaseSwapRequest(row as Record<string, unknown>)
+    ),
+    outgoingRequests: (outgoing || []).map((row) =>
+      mapSupabaseSwapRequest(row as Record<string, unknown>)
+    ),
     savedItems,
   };
 }
 
-export async function updateSwapRequestStatus(
+export async function performSwapAction(
   userId: string,
   requestId: string,
-  status: SwapRequestStatus
+  action: SwapAction
 ): Promise<SwapRequest> {
   if (!isSupabaseConfigured()) {
-    return localUpdateSwapRequestStatus(userId, requestId, status);
+    try {
+      return localPerformSwapAction(userId, requestId, action);
+    } catch (err) {
+      throw toSwapWorkflowError(err, "Failed to update request.");
+    }
   }
 
   const supabase = await createClient();
-  if (!supabase) throw new Error("Supabase client unavailable.");
+  if (!supabase) throw new SwapWorkflowError("Supabase client unavailable.", 503);
 
-  const { data, error } = await supabase
-    .from("swap_requests")
-    .update({ status })
-    .eq("id", requestId)
-    .select("*")
-    .single();
+  const { data, error } = await supabase.rpc("perform_swap_action", {
+    p_request_id: requestId,
+    p_action: action,
+  });
 
-  if (error || !data) throw new Error(error?.message || "Failed to update request.");
-
-  if (status === "completed") {
-    await supabase
-      .from("items")
-      .update({ status: "swapped" })
-      .eq("id", data.item_id)
-      .eq("owner_id", userId);
-  } else if (status === "accepted") {
-    await supabase
-      .from("items")
-      .update({ status: "pending" })
-      .eq("id", data.item_id)
-      .eq("owner_id", userId);
+  if (error || !data) {
+    throw toSwapWorkflowError(error, "Failed to update request.");
   }
 
   return data as SwapRequest;

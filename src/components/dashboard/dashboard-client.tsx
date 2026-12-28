@@ -117,12 +117,21 @@ export function DashboardClient({
     status: SwapRequestStatus,
     listType: "incoming" | "outgoing"
   ) => {
+    const actionMap: Partial<Record<SwapRequestStatus, string>> = {
+      accepted: "accept",
+      declined: "decline",
+      cancelled: "cancel",
+      completed: "confirm_handover",
+    };
+    const action = actionMap[status];
+    if (!action) return;
+
     setBusyId(requestId);
     try {
       const res = await fetch(`/api/swaps/${requestId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ action }),
       });
       const data = await res.json();
       if (!res.ok) {

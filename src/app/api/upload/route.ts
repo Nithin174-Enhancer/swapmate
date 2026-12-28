@@ -7,13 +7,12 @@ import { getCurrentUser } from "@/lib/data/repository";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/utils";
 
-const ALLOWED_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "image/svg+xml",
-]);
+const MIME_TO_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+};
 const MAX_BYTES = 5 * 1024 * 1024;
 const UPLOAD_DIR = path.join(os.tmpdir(), "swapmate-uploads");
 
@@ -30,9 +29,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "No image file provided." }, { status: 400 });
     }
 
-    if (!ALLOWED_TYPES.has(file.type)) {
+    const ext = MIME_TO_EXT[file.type];
+    if (!ext) {
       return NextResponse.json(
-        { error: "Unsupported image format. Please upload PNG, JPG, WebP, GIF, or SVG." },
+        { error: "Unsupported image format. Please upload JPEG, PNG, WebP, or GIF." },
         { status: 400 }
       );
     }
@@ -44,7 +44,6 @@ export async function POST(request: Request) {
       );
     }
 
-    const ext = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
     const filename = `${crypto.randomUUID()}.${ext}`;
     const bytes = Buffer.from(await file.arrayBuffer());
 

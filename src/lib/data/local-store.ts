@@ -9,8 +9,8 @@ import type {
   ItemWithOwner,
   Profile,
   SavedItem,
+  SwapAction,
   SwapRequest,
-  SwapRequestStatus,
   SwapRequestWithDetails,
 } from "@/types/database";
 import type { ItemInput, ProfileInput, SwapRequestInput } from "@/lib/validations";
@@ -242,17 +242,65 @@ export function localCreateSwapRequest(
 ): SwapRequest {
   const db = readDb();
   const item = db.items.find((i) => i.id === input.item_id);
-  if (!item) throw new Error("Item not found.");
-  if (item.owner_id === userId) throw new Error("You cannot request a swap on your own item.");
+  if (!item) throw new Error("Requested item not found.");
+  if (item.owner_id === userId) {
+    throw new Error("You cannot send a request on your own item.");
+  }
+  if (item.status !== "available") {
+    throw new Error("This item is not currently available.");
+  }
+
+  const dupActive = db.swap_requests.some(
+    (r) =>
+      r.item_id === item.id &&
+      r.requester_id === userId &&
+      (r.status === "pending" || r.status === "accepted" || r.status === "borrowed")
+  );
+  if (dupActive) {
+    throw new Error("You already have an active request for this item.");
+  }
+
+  const offeredId = input.offered_item_id || null;
+  if (item.listing_type === "Swap") {
+    if (!offeredId) {
+      throw new Error(
+        "A Swap request requires selecting one of your available items to offer."
+      );
+    }
+    if (offeredId === item.id) {
+      throw new Error("You cannot offer the same item.");
+    }
+    const offered = db.items.find((i) => i.id === offeredId);
+    if (!offered) throw new Error("Offered item not found.");
+    if (offered.owner_id !== userId) {
+      throw new Error("You can only offer an item that you own.");
+    }
+    if (offered.status !== "available") {
+      throw new Error("Your offered item is not currently available.");
+    }
+  } else if (offeredId) {
+    throw new Error("An offered item can only be attached to Swap requests.");
+  }
+
+  const nowIso = new Date().toISOString();
+  const expiresAtIso = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
   const req: SwapRequest = {
     id: crypto.randomUUID(),
     item_id: input.item_id,
     requester_id: userId,
-    offered_item_id: input.offered_item_id || null,
+    offered_item_id: offeredId,
+    request_type: item.listing_type,
     message: input.message,
     status: "pending",
-    created_at: new Date().toISOString(),
+    created_at: nowIso,
+    expires_at: expiresAtIso,
+    owner_handover_confirmed_at: null,
+    requester_handover_confirmed_at: null,
+    owner_return_confirmed_at: null,
+    requester_return_confirmed_at: null,
+    completed_at: null,
+    expired_at: null,
   };
 
   db.swap_requests.unshift(req);
@@ -279,6 +327,7 @@ function hydrateSwapRequest(req: SwapRequest, db: LocalDbState): SwapRequestWith
       listing_type: item.listing_type,
       owner_id: item.owner_id,
       location: item.location,
+      status: item.status,
     },
     requester: {
       id: requester.id,
@@ -292,6 +341,7 @@ function hydrateSwapRequest(req: SwapRequest, db: LocalDbState): SwapRequestWith
           title: offered.title,
           images: offered.images,
           condition: offered.condition,
+          status: offered.status,
         }
       : null,
     owner: owner
@@ -334,35 +384,165 @@ export function localGetDashboardData(userId: string) {
   return { myListings, incomingRequests, outgoingRequests, savedItems };
 }
 
-export function localUpdateSwapRequestStatus(
+export function localPerformSwapAction(
   userId: string,
   requestId: string,
-  status: SwapRequestStatus
+  action: SwapAction
 ): SwapRequest {
   const db = readDb();
   const idx = db.swap_requests.findIndex((r) => r.id === requestId);
   if (idx === -1) throw new Error("Swap request not found.");
 
   const req = db.swap_requests[idx];
-  const item = db.items.find((i) => i.id === req.item_id);
-  if (!item) throw new Error("Associated item not found.");
+  const target = db.items.find((i) => i.id === req.item_id);
+  if (!target) throw new Error("Target item not found.");
+  const offered = req.offered_item_id
+    ? db.items.find((i) => i.id === req.offered_item_id) || null
+    : null;
 
-  const isOwner = item.owner_id === userId;
+  const isOwner = target.owner_id === userId;
   const isRequester = req.requester_id === userId;
-  if (!isOwner && !isRequester) throw new Error("Not authorized.");
-
-  if ((status === "accepted" || status === "declined") && !isOwner) {
-    throw new Error("Only the item owner can accept or decline this request.");
+  if (!isOwner && !isRequester) {
+    throw new Error("You are not a participant in this request.");
   }
 
-  req.status = status;
-  if (status === "completed") {
-    item.status = "swapped";
-  } else if (status === "accepted") {
-    item.status = "pending";
+  const nowIso = new Date().toISOString();
+  const isExpired =
+    (req.status === "pending" || req.status === "accepted") &&
+    new Date(req.expires_at).getTime() <= Date.now();
+
+  if (isExpired) {
+    req.status = "cancelled";
+    req.expired_at = nowIso;
+    if (target.status === "pending") target.status = "available";
+    if (offered && offered.status === "pending") offered.status = "available";
+    writeDb(db);
+    return req;
   }
 
-  writeDb(db);
+  if (
+    req.status === "completed" ||
+    req.status === "declined" ||
+    req.status === "cancelled"
+  ) {
+    throw new Error(`This request is already ${req.status}.`);
+  }
+
+  if (action === "decline") {
+    if (!isOwner) throw new Error("Only the item owner can decline this request.");
+    if (req.status !== "pending") {
+      throw new Error("Only pending requests can be declined.");
+    }
+    req.status = "declined";
+    writeDb(db);
+    return req;
+  }
+
+  if (action === "cancel") {
+    if (req.status === "pending") {
+      if (!isRequester) {
+        throw new Error("Only the requester can cancel a pending request.");
+      }
+      req.status = "cancelled";
+      writeDb(db);
+      return req;
+    }
+    if (req.status === "accepted") {
+      req.status = "cancelled";
+      if (target.status === "pending") target.status = "available";
+      if (offered && offered.status === "pending") offered.status = "available";
+      writeDb(db);
+      return req;
+    }
+    throw new Error("Active loans cannot be cancelled after handover.");
+  }
+
+  if (action === "accept") {
+    if (!isOwner) throw new Error("Only the item owner can accept this request.");
+    if (req.status !== "pending") {
+      throw new Error("Only pending requests can be accepted.");
+    }
+    if (target.status !== "available") {
+      throw new Error("Your item is no longer available.");
+    }
+    if (req.request_type === "Swap") {
+      if (!offered || offered.owner_id !== req.requester_id || offered.status !== "available") {
+        throw new Error("The offered item is no longer available for swap.");
+      }
+    }
+
+    for (const other of db.swap_requests) {
+      if (other.id === req.id || other.status !== "pending") continue;
+      if (other.item_id === req.item_id) {
+        other.status = "declined";
+      } else if (
+        other.offered_item_id === req.item_id ||
+        (req.offered_item_id &&
+          (other.item_id === req.offered_item_id ||
+            other.offered_item_id === req.offered_item_id))
+      ) {
+        other.status = "cancelled";
+      }
+    }
+
+    target.status = "pending";
+    if (offered) offered.status = "pending";
+    req.status = "accepted";
+    writeDb(db);
+    return req;
+  }
+
+  if (action === "confirm_handover") {
+    if (req.status !== "accepted") {
+      throw new Error("Handover can only be confirmed on accepted requests.");
+    }
+    if (isOwner && !req.owner_handover_confirmed_at) {
+      req.owner_handover_confirmed_at = nowIso;
+    }
+    if (isRequester && !req.requester_handover_confirmed_at) {
+      req.requester_handover_confirmed_at = nowIso;
+    }
+    if (req.owner_handover_confirmed_at && req.requester_handover_confirmed_at) {
+      if (req.request_type === "Swap") {
+        req.status = "completed";
+        req.completed_at = nowIso;
+        target.status = "swapped";
+        if (offered) offered.status = "swapped";
+      } else if (req.request_type === "Give away") {
+        req.status = "completed";
+        req.completed_at = nowIso;
+        target.status = "given";
+      } else if (req.request_type === "Lend") {
+        req.status = "borrowed";
+        target.status = "borrowed";
+      }
+    }
+    writeDb(db);
+    return req;
+  }
+
+  if (action === "confirm_return") {
+    if (req.request_type !== "Lend") {
+      throw new Error("Return confirmation applies only to Lend transactions.");
+    }
+    if (req.status !== "borrowed") {
+      throw new Error("Return can only be confirmed on an active borrowed loan.");
+    }
+    if (isOwner && !req.owner_return_confirmed_at) {
+      req.owner_return_confirmed_at = nowIso;
+    }
+    if (isRequester && !req.requester_return_confirmed_at) {
+      req.requester_return_confirmed_at = nowIso;
+    }
+    if (req.owner_return_confirmed_at && req.requester_return_confirmed_at) {
+      req.status = "completed";
+      req.completed_at = nowIso;
+      target.status = "available";
+    }
+    writeDb(db);
+    return req;
+  }
+
   return req;
 }
 

@@ -2,19 +2,26 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
+  Bell,
+  Compass,
+  Heart,
+  Inbox,
   LayoutDashboard,
   LogOut,
   Menu,
   Moon,
+  Package,
   Plus,
-  Repeat2,
+  Search,
   Sun,
+  UserRound,
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
+import { BrandLogo } from "@/components/layout/brand";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,8 +36,80 @@ import { cn, getInitials } from "@/lib/utils";
 
 const emptySubscribe = () => () => {};
 
+function isActive(pathname: string, href: string) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function NavSearch({ className }: { className?: string }) {
+  const router = useRouter();
+  const [query, setQuery] = React.useState("");
+
+  return (
+    <form
+      role="search"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const trimmed = query.trim();
+        router.push(trimmed ? `/browse?q=${encodeURIComponent(trimmed)}` : "/browse");
+      }}
+      className={cn("relative", className)}
+    >
+      <Search
+        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-subtle"
+        aria-hidden="true"
+      />
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search textbooks, calculators, bikes…"
+        aria-label="Search listings"
+        className="h-10 w-full rounded-md border border-line bg-surface-sunken pl-9 pr-3 text-sm text-ink transition-[border-color,background-color,box-shadow] placeholder:text-ink-subtle hover:border-line-strong focus:border-brand-secondary focus:bg-surface focus:outline-none focus:ring-3 focus:ring-brand-secondary/20"
+      />
+    </form>
+  );
+}
+
+function NavLink({
+  href,
+  label,
+  icon: Icon,
+  active,
+  badge,
+}: {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  active: boolean;
+  badge?: number;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "relative inline-flex h-10 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-secondary",
+        active ? "text-brand" : "text-ink-muted hover:bg-surface-sunken hover:text-ink"
+      )}
+    >
+      <Icon className="h-[1.125rem] w-[1.125rem]" aria-hidden="true" />
+      <span className="hidden xl:inline">{label}</span>
+      <span className="sr-only xl:hidden">{label}</span>
+      {badge !== undefined && badge > 0 && (
+        <span className="absolute right-1 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold leading-none text-brand-contrast xl:static xl:ml-0.5">
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
+      {active && (
+        <span className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-brand" aria-hidden="true" />
+      )}
+    </Link>
+  );
+}
+
 export function Navbar() {
-  const { user, logout } = useAuth();
+  const { user, savedIds, logout } = useAuth();
   const pathname = usePathname();
   const { theme, setTheme } = useTheme();
   const mounted = React.useSyncExternalStore(
@@ -40,149 +119,181 @@ export function Navbar() {
   );
   const [openPath, setOpenPath] = React.useState<string | null>(null);
   const mobileOpen = openPath === pathname;
+  const isDark = mounted && theme === "dark";
 
   const toggleTheme = () => setTheme(theme === "dark" ? "light" : "dark");
   const toggleMobile = () =>
     setOpenPath((prev) => (prev === pathname ? null : pathname));
   const closeMobile = () => setOpenPath(null);
 
-  return (
-    <header className="sticky top-0 z-40 w-full border-b border-stone-200/80 bg-[#FAFAF9]/90 backdrop-blur-md dark:border-stone-800 dark:bg-stone-950/90">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-8">
-          <Link
-            href="/"
-            className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] rounded-lg dark:text-stone-50"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0D9488] text-white shadow-xs">
-              <Repeat2 className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span>SwapMate</span>
-          </Link>
+  const isAuthPage = pathname === "/login" || pathname === "/signup";
+  const showSearch = !pathname.startsWith("/browse") && !isAuthPage;
 
-          <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
-            <Link
-              href="/browse"
-              className={cn(
-                "text-sm font-medium transition-colors hover:text-[#0D9488] dark:hover:text-teal-400",
-                pathname === "/browse"
-                  ? "text-[#0D9488] dark:text-teal-400"
-                  : "text-stone-600 dark:text-stone-300"
-              )}
-            >
-              Browse
-            </Link>
+  const mobileLinks = user
+    ? [
+        { href: "/browse", label: "Explore", icon: Compass },
+        { href: "/items/new", label: "List an Item", icon: Plus },
+        { href: "/requests", label: "Requests", icon: Inbox },
+        { href: "/saved", label: "Saved Items", icon: Heart },
+        { href: "/notifications", label: "Notifications", icon: Bell },
+        { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+        { href: "/listings", label: "My Listings", icon: Package },
+        { href: "/profile", label: "Profile", icon: UserRound },
+      ]
+    : [
+        { href: "/browse", label: "Explore", icon: Compass },
+        { href: "/items/new", label: "List an Item", icon: Plus },
+      ];
+
+  return (
+    <header className="sticky top-0 z-40 w-full border-b border-line bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/85">
+      <div className="container-page flex h-16 items-center gap-4 lg:gap-6">
+        <BrandLogo />
+
+        {showSearch && <NavSearch className="hidden max-w-md flex-1 md:block" />}
+        {!showSearch && <div className="hidden flex-1 md:block" />}
+
+        {/* Desktop navigation */}
+        <nav aria-label="Primary" className="ml-auto hidden items-center gap-1 md:flex">
+          <NavLink
+            href="/browse"
+            label="Explore"
+            icon={Compass}
+            active={isActive(pathname, "/browse")}
+          />
+          {user ? (
+            <>
+              <NavLink
+                href="/requests"
+                label="Requests"
+                icon={Inbox}
+                active={isActive(pathname, "/requests")}
+              />
+              <NavLink
+                href="/saved"
+                label="Saved"
+                icon={Heart}
+                active={isActive(pathname, "/saved")}
+                badge={savedIds.length}
+              />
+              <NavLink
+                href="/notifications"
+                label="Notifications"
+                icon={Bell}
+                active={isActive(pathname, "/notifications")}
+              />
+            </>
+          ) : (
             <Link
               href="/#how-it-works"
-              className="text-sm font-medium text-stone-600 transition-colors hover:text-[#0D9488] dark:text-stone-300 dark:hover:text-teal-400"
+              className="inline-flex h-10 items-center rounded-md px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
             >
               How it works
             </Link>
-          </nav>
-        </div>
+          )}
+        </nav>
 
-        <div className="hidden md:flex items-center gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={toggleTheme}
-            aria-label="Toggle color theme"
-            className="rounded-xl text-stone-600 dark:text-stone-300"
-          >
-            {mounted && theme === "dark" ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
+        <div className="hidden items-center gap-2 md:flex">
+          <Button asChild size="default" className="ml-1">
+            <Link href="/items/new">
+              <Plus />
+              <span className="hidden lg:inline">List an Item</span>
+              <span className="lg:hidden">List</span>
+            </Link>
           </Button>
 
           {user ? (
-            <>
-              <Button asChild size="sm" variant="outline" className="gap-1.5">
-                <Link href="/items/new">
-                  <Plus className="h-4 w-4" />
-                  List an item
-                </Link>
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="Open account menu"
-                    className="flex items-center gap-2 rounded-full p-0.5 pr-2 transition-colors hover:bg-stone-200/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] dark:hover:bg-stone-800 cursor-pointer"
-                  >
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage
-                        src={user.profile.avatar_url || undefined}
-                        alt={user.profile.full_name}
-                      />
-                      <AvatarFallback>{getInitials(user.profile.full_name)}</AvatarFallback>
-                    </Avatar>
-                    <span className="max-w-28 truncate text-sm font-medium text-stone-800 dark:text-stone-200">
-                      {user.profile.full_name || "Account"}
-                    </span>
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-56">
-                  <DropdownMenuLabel className="font-normal">
-                    <div className="flex flex-col space-y-0.5">
-                      <p className="text-sm font-medium text-stone-900 dark:text-stone-100">
-                        {user.profile.full_name}
-                      </p>
-                      <p className="truncate text-xs text-stone-500">{user.email}</p>
-                    </div>
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild>
-                    <Link href="/dashboard" className="flex items-center gap-2">
-                      <LayoutDashboard className="h-4 w-4" />
-                      Dashboard
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem asChild>
-                    <Link href="/items/new" className="flex items-center gap-2">
-                      <Plus className="h-4 w-4" />
-                      List an item
-                    </Link>
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => logout()}
-                    className="text-rose-600 focus:text-rose-600 dark:text-rose-400"
-                  >
-                    <LogOut className="h-4 w-4" />
-                    Log out
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Open account menu"
+                  className="ml-1 flex cursor-pointer items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-secondary focus-visible:ring-offset-2"
+                >
+                  <Avatar className="h-9 w-9">
+                    <AvatarImage
+                      src={user.profile.avatar_url || undefined}
+                      alt={user.profile.full_name}
+                    />
+                    <AvatarFallback>{getInitials(user.profile.full_name)}</AvatarFallback>
+                  </Avatar>
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuLabel className="font-normal">
+                  <p className="truncate text-sm font-semibold text-ink">
+                    {user.profile.full_name}
+                  </p>
+                  <p className="truncate text-xs text-ink-muted">{user.email}</p>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link href="/dashboard">
+                    <LayoutDashboard />
+                    Dashboard
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/listings">
+                    <Package />
+                    My Listings
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/profile">
+                    <UserRound />
+                    Profile &amp; settings
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); toggleTheme(); }}>
+                  {isDark ? <Sun /> : <Moon />}
+                  {isDark ? "Light mode" : "Dark mode"}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => logout()}
+                  className="text-danger focus:bg-danger-soft [&_svg]:text-danger"
+                >
+                  <LogOut />
+                  Log out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : (
             <>
-              <Button asChild variant="ghost" size="sm">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={toggleTheme}
+                aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              >
+                {isDark ? <Sun /> : <Moon />}
+              </Button>
+              <Button asChild variant="outline">
                 <Link href="/login">Log in</Link>
               </Button>
-              <Button asChild size="sm">
+              <Button asChild variant="secondary" className="hidden lg:inline-flex">
                 <Link href="/signup">Sign up</Link>
               </Button>
             </>
           )}
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={toggleTheme}
-            aria-label="Toggle color theme"
-          >
-            {mounted && theme === "dark" ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
+        {/* Mobile controls */}
+        <div className="ml-auto flex items-center gap-1 md:hidden">
+          <Button asChild variant="ghost" size="icon" aria-label="Search listings">
+            <Link href="/browse">
+              <Search />
+            </Link>
           </Button>
+          {user && (
+            <Button asChild variant="ghost" size="icon" aria-label="Notifications">
+              <Link href="/notifications">
+                <Bell />
+              </Link>
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -190,71 +301,102 @@ export function Navbar() {
             onClick={toggleMobile}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
+            aria-controls="mobile-menu"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? <X /> : <Menu />}
           </Button>
         </div>
       </div>
 
       {mobileOpen && (
-        <div className="border-t border-stone-200 bg-white px-4 py-4 md:hidden dark:border-stone-800 dark:bg-stone-950">
-          <nav className="flex flex-col gap-3">
-            <Link
-              href="/browse"
-              onClick={closeMobile}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800"
-            >
-              Browse
-            </Link>
-            <Link
-              href="/#how-it-works"
-              onClick={closeMobile}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800"
-            >
-              How it works
-            </Link>
-            {user ? (
-              <>
+        <div
+          id="mobile-menu"
+          className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line bg-surface md:hidden animate-fade-in"
+        >
+          <div className="container-page space-y-4 py-4">
+            {user && (
+              <div className="flex items-center gap-3 rounded-md bg-canvas p-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage
+                    src={user.profile.avatar_url || undefined}
+                    alt={user.profile.full_name}
+                  />
+                  <AvatarFallback>{getInitials(user.profile.full_name)}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink">
+                    {user.profile.full_name}
+                  </p>
+                  <p className="truncate text-xs text-ink-muted">{user.email}</p>
+                </div>
+              </div>
+            )}
+            <nav aria-label="Mobile" className="grid gap-0.5">
+              {mobileLinks.map(({ href, label, icon: Icon }) => (
                 <Link
-                  href="/dashboard"
+                  key={href}
+                  href={href}
                   onClick={closeMobile}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100 dark:text-stone-200 dark:hover:bg-stone-800"
+                  aria-current={isActive(pathname, href) ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+                    isActive(pathname, href)
+                      ? "bg-brand-soft text-brand"
+                      : "text-ink hover:bg-surface-sunken"
+                  )}
                 >
-                  Dashboard
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {label}
                 </Link>
+              ))}
+              {!user && (
                 <Link
-                  href="/items/new"
+                  href="/#how-it-works"
                   onClick={closeMobile}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-[#0D9488] hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950/50"
+                  className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-ink hover:bg-surface-sunken"
                 >
-                  + List an item
+                  <span className="h-4 w-4" aria-hidden="true" />
+                  How it works
                 </Link>
-                <button
+              )}
+            </nav>
+
+            <div className="flex items-center gap-2 border-t border-line pt-4">
+              <Button type="button" variant="outline" onClick={toggleTheme} className="flex-1">
+                {isDark ? <Sun /> : <Moon />}
+                {isDark ? "Light mode" : "Dark mode"}
+              </Button>
+              {user ? (
+                <Button
                   type="button"
+                  variant="destructive-outline"
+                  className="flex-1"
                   onClick={() => {
                     closeMobile();
                     void logout();
                   }}
-                  className="rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400"
                 >
+                  <LogOut />
                   Log out
-                </button>
-              </>
-            ) : (
-              <div className="flex items-center gap-2 pt-2">
-                <Button asChild variant="outline" className="flex-1">
+                </Button>
+              ) : null}
+            </div>
+
+            {!user && (
+              <div className="grid grid-cols-2 gap-2">
+                <Button asChild variant="outline">
                   <Link href="/login" onClick={closeMobile}>
                     Log in
                   </Link>
                 </Button>
-                <Button asChild className="flex-1">
+                <Button asChild>
                   <Link href="/signup" onClick={closeMobile}>
                     Sign up
                   </Link>
                 </Button>
               </div>
             )}
-          </nav>
+          </div>
         </div>
       )}
     </header>

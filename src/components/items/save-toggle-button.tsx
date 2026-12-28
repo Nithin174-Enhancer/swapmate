@@ -8,7 +8,15 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export function SaveToggleButton({ itemId }: { itemId: string }) {
+export function SaveToggleButton({
+  itemId,
+  size = "default",
+  className,
+}: {
+  itemId: string;
+  size?: "default" | "sm" | "lg";
+  className?: string;
+}) {
   const { user, savedIds, setSavedIds } = useAuth();
   const router = useRouter();
   const [loading, setLoading] = React.useState(false);
@@ -31,7 +39,9 @@ export function SaveToggleButton({ itemId }: { itemId: string }) {
             ? Array.from(new Set([...prev, itemId]))
             : prev.filter((id) => id !== itemId)
         );
-        toast.success(data.saved ? "Saved to dashboard" : "Removed from saved");
+        toast.success(data.saved ? "Saved to your list" : "Removed from saved");
+      } else {
+        toast.error("Could not update saved state.");
       }
     } catch {
       toast.error("Could not update saved state.");
@@ -44,17 +54,14 @@ export function SaveToggleButton({ itemId }: { itemId: string }) {
     <Button
       type="button"
       variant="outline"
+      size={size}
       onClick={toggle}
       disabled={loading}
-      aria-label={isSaved ? "Unsave item" : "Save item"}
-      className="gap-2"
+      aria-label={isSaved ? "Remove from saved items" : "Save item"}
+      aria-pressed={isSaved}
+      className={cn(isSaved && "border-danger/30 bg-danger-soft/50 text-danger", className)}
     >
-      <Heart
-        className={cn(
-          "h-4 w-4 transition-colors",
-          isSaved && "fill-rose-500 text-rose-500"
-        )}
-      />
+      <Heart className={cn(isSaved && "fill-danger text-danger")} />
       <span>{isSaved ? "Saved" : "Save"}</span>
     </Button>
   );

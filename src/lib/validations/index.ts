@@ -72,12 +72,22 @@ export const itemSchema = z.object({
 
 export const swapRequestSchema = z.object({
   item_id: z.string().min(1),
-  offered_item_id: z.string().optional().nullable(),
+  offered_item_id: z.string().min(1).optional().nullable(),
   message: z
     .string()
     .trim()
     .min(4, "Add a short friendly note (at least 4 characters).")
     .max(500, "Message must be 500 characters or fewer."),
+});
+
+export const swapActionSchema = z.object({
+  action: z.enum([
+    "accept",
+    "decline",
+    "cancel",
+    "confirm_handover",
+    "confirm_return",
+  ]),
 });
 
 export const profileSchema = z.object({
@@ -100,4 +110,5 @@ export type SignupInput = z.infer<typeof signupSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ItemInput = z.infer<typeof itemSchema>;
 export type SwapRequestInput = z.infer<typeof swapRequestSchema>;
+export type SwapActionInput = z.infer<typeof swapActionSchema>;
 export type ProfileInput = z.infer<typeof profileSchema>;

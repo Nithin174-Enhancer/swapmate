@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Calendar, MapPin, Repeat2, Tag } from "lucide-react";
+import {
+  ArrowLeft,
+  Calendar,
+  MapPin,
+  Repeat2,
+  ShieldCheck,
+  Tag,
+} from "lucide-react";
 import { ImageGallery } from "@/components/items/image-gallery";
 import { OwnerActions } from "@/components/items/owner-actions";
 import { SaveToggleButton } from "@/components/items/save-toggle-button";
@@ -11,7 +18,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { getCurrentUser, getItemById } from "@/lib/data/repository";
-import { formatRelativeDate, getInitials } from "@/lib/utils";
+import {
+  FALLBACK_ITEM_IMAGE,
+  getItemStatusMeta,
+  getListingTypeMeta,
+} from "@/lib/listing";
+import { cn, formatRelativeDate, getInitials } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +42,7 @@ export async function generateMetadata({
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
   const imageUrl = item.images[0]?.startsWith("http")
     ? item.images[0]
-    : `${baseUrl}${item.images[0] || "/seed/espresso.svg"}`;
+    : `${baseUrl}${item.images[0] || FALLBACK_ITEM_IMAGE}`;
 
   const description = item.looking_for
     ? `${item.description.slice(0, 120)} — Looking for: ${item.looking_for}`
@@ -71,119 +83,197 @@ export default async function ItemDetailPage({
   }
 
   const isOwner = currentUser?.id === item.owner_id;
+  const typeMeta = getListingTypeMeta(item.listing_type);
+  const statusMeta = getItemStatusMeta(item.status);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8 animate-fade-in">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <Link
-          href="/browse"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 transition-colors hover:text-[#0D9488] dark:text-stone-400"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to browse
-        </Link>
+    <div className="min-h-[calc(100dvh-4rem)] bg-canvas">
+      <div className="container-page py-8 sm:py-10 animate-fade-in">
+        {/* Top breadcrumb & owner bar */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-sm text-ink-muted">
+            <Link
+              href="/browse"
+              className="inline-flex items-center gap-1.5 font-medium transition-colors hover:text-brand"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              Explore
+            </Link>
+            <span className="text-ink-subtle">/</span>
+            <Link
+              href={`/browse?category=${encodeURIComponent(item.category)}`}
+              className="hover:text-brand"
+            >
+              {item.category}
+            </Link>
+          </nav>
 
-        {isOwner && <OwnerActions itemId={item.id} title={item.title} />}
-      </div>
-
-      <div className="grid gap-10 lg:grid-cols-12">
-        {/* Left: Gallery */}
-        <div className="lg:col-span-7">
-          <ImageGallery images={item.images} title={item.title} />
+          {isOwner && <OwnerActions itemId={item.id} title={item.title} />}
         </div>
 
-        {/* Right: Item Info & Owner Card */}
-        <div className="space-y-6 lg:col-span-5">
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge>{item.listing_type}</Badge>
-              <Badge variant="outline">{item.condition}</Badge>
-              <Badge variant="secondary" className="gap-1">
-                <Tag className="h-3 w-3" />
-                {item.category}
-              </Badge>
-              {item.status === "swapped" && (
-                <Badge variant="secondary">Swapped</Badge>
-              )}
-            </div>
+        <div className="grid gap-8 lg:grid-cols-12">
+          {/* Left column: gallery + description & specs */}
+          <div className="space-y-6 lg:col-span-7">
+            <ImageGallery images={item.images} title={item.title} />
 
-            <h1 className="text-3xl font-bold tracking-tight text-stone-900 dark:text-stone-50">
-              {item.title}
-            </h1>
+            <Card>
+              <CardContent className="space-y-6 p-6">
+                <div>
+                  <h2 className="text-base font-semibold text-ink">Description</h2>
+                  <p className="mt-2.5 whitespace-pre-line text-sm leading-relaxed text-ink-muted">
+                    {item.description}
+                  </p>
+                </div>
 
-            <div className="flex flex-wrap items-center gap-4 text-sm text-stone-500 dark:text-stone-400">
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-4 w-4 text-[#0D9488]" />
-                {item.location}
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-4 w-4" />
-                Listed {formatRelativeDate(item.created_at)}
-              </span>
-            </div>
+                {item.looking_for && (
+                  <div className="rounded-md border border-brand/20 bg-brand-soft/60 p-4">
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand">
+                      <Repeat2 className="h-4 w-4" aria-hidden="true" />
+                      Looking for in return
+                    </div>
+                    <p className="mt-1.5 text-sm font-medium text-ink">
+                      {item.looking_for}
+                    </p>
+                  </div>
+                )}
+
+                <div className="border-t border-line pt-5">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                    Item details
+                  </h2>
+                  <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-4">
+                    <div>
+                      <dt className="text-xs text-ink-subtle">Type</dt>
+                      <dd className="mt-0.5 font-medium text-ink">{typeMeta.label}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-ink-subtle">Category</dt>
+                      <dd className="mt-0.5 font-medium text-ink">{item.category}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-ink-subtle">Condition</dt>
+                      <dd className="mt-0.5 font-medium text-ink">{item.condition}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-ink-subtle">Availability</dt>
+                      <dd className={cn("mt-0.5 font-medium", statusMeta.text)}>
+                        {statusMeta.label}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              </CardContent>
+            </Card>
           </div>
 
-          <div className="rounded-2xl border border-stone-200/80 bg-white p-6 dark:border-stone-800 dark:bg-stone-900">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-stone-500">
-              About this item
-            </h2>
-            <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-stone-700 dark:text-stone-300">
-              {item.description}
-            </p>
+          {/* Right column: sticky action panel */}
+          <div className="space-y-5 lg:col-span-5">
+            <div className="space-y-5 lg:sticky lg:top-24">
+              <Card>
+                <CardContent className="space-y-5 p-6">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={typeMeta.badge}>{typeMeta.label}</Badge>
+                    <Badge variant={statusMeta.badge}>
+                      <span
+                        className={cn("h-1.5 w-1.5 rounded-full", statusMeta.dot)}
+                        aria-hidden="true"
+                      />
+                      {statusMeta.label}
+                    </Badge>
+                    <Badge variant="outline">{item.condition}</Badge>
+                  </div>
 
-            {item.looking_for && (
-              <div className="mt-5 rounded-xl border border-teal-200/80 bg-teal-50/70 p-4 dark:border-teal-900/60 dark:bg-teal-950/30">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-800 dark:text-teal-300">
-                  <Repeat2 className="h-4 w-4" />
-                  Looking for in return
-                </div>
-                <p className="mt-1.5 text-sm text-teal-950 dark:text-teal-100">
-                  {item.looking_for}
+                  <div>
+                    <h1 className="text-2xl font-bold leading-tight text-ink sm:text-[1.75rem]">
+                      {item.title}
+                    </h1>
+                    <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink-muted">
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin className="h-4 w-4 text-brand" aria-hidden="true" />
+                        {item.location}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Tag className="h-4 w-4 text-ink-subtle" aria-hidden="true" />
+                        {item.category}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calendar className="h-4 w-4 text-ink-subtle" aria-hidden="true" />
+                        Listed {formatRelativeDate(item.created_at)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-line pt-5">
+                    {!isOwner ? (
+                      <div className="space-y-2.5">
+                        <SwapRequestDialog
+                          item={item}
+                          triggerSize="lg"
+                          triggerClassName="w-full"
+                        />
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <SaveToggleButton itemId={item.id} size="lg" className="w-full" />
+                          <ShareButton
+                            itemId={item.id}
+                            title={item.title}
+                            size="lg"
+                            className="w-full"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <p className="rounded-md bg-canvas px-3.5 py-2.5 text-xs text-ink-muted">
+                          This is your listing. Share it with classmates or manage incoming
+                          requests from{" "}
+                          <Link href="/requests" className="font-semibold text-brand hover:underline">
+                            Requests
+                          </Link>
+                          .
+                        </p>
+                        <ShareButton
+                          itemId={item.id}
+                          title={item.title}
+                          size="lg"
+                          className="w-full"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Owner card */}
+              <Card>
+                <CardContent className="flex items-center gap-3.5 p-5">
+                  <Avatar className="h-12 w-12">
+                    <AvatarImage
+                      src={item.owner.avatar_url || undefined}
+                      alt={item.owner.full_name}
+                    />
+                    <AvatarFallback>{getInitials(item.owner.full_name)}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-ink-subtle">Listed by</p>
+                    <p className="truncate text-sm font-semibold text-ink">
+                      {item.owner.full_name}
+                    </p>
+                    <p className="truncate text-xs text-ink-muted">
+                      {item.owner.location || item.location}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <div className="flex items-start gap-2.5 rounded-lg border border-line bg-surface p-4 text-xs leading-relaxed text-ink-muted">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
+                <p>
+                  Meet in a well-lit public spot on campus and inspect the item before
+                  marking the exchange complete.
                 </p>
               </div>
-            )}
+            </div>
           </div>
-
-          {/* Owner Card */}
-          <Card>
-            <CardContent className="space-y-5 p-6">
-              <div className="flex items-center gap-3.5">
-                <Avatar className="h-12 w-12">
-                  <AvatarImage
-                    src={item.owner.avatar_url || undefined}
-                    alt={item.owner.full_name}
-                  />
-                  <AvatarFallback>{getInitials(item.owner.full_name)}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-stone-500">Listed by</p>
-                  <p className="truncate text-base font-semibold text-stone-900 dark:text-stone-100">
-                    {item.owner.full_name}
-                  </p>
-                  <p className="truncate text-xs text-stone-500">
-                    {item.owner.location || item.location}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5">
-                {!isOwner && (
-                  <SwapRequestDialog
-                    item={item}
-                    triggerSize="lg"
-                    triggerClassName="flex-1"
-                  />
-                )}
-                <ShareButton
-                  itemId={item.id}
-                  title={item.title}
-                  size="lg"
-                  className={isOwner ? "flex-1" : ""}
-                />
-                {!isOwner && <SaveToggleButton itemId={item.id} />}
-              </div>
-            </CardContent>
-          </Card>
         </div>
       </div>
     </div>

@@ -8,11 +8,9 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { ShareButton } from "@/components/items/share-button";
-import { SwapRequestDialog } from "@/components/items/swap-request-dialog";
-import { cn, getInitials } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
+import { FALLBACK_ITEM_IMAGE, getItemStatusMeta, getListingTypeMeta } from "@/lib/listing";
+import { cn, formatRelativeDate, getInitials } from "@/lib/utils";
 import type { ItemWithOwner } from "@/types/database";
 
 interface ItemCardProps {
@@ -25,8 +23,10 @@ export function ItemCard({ item }: ItemCardProps) {
   const [saving, setSaving] = React.useState(false);
 
   const isSaved = savedIds.includes(item.id);
-  const isOwner = user?.id === item.owner_id;
-  const coverImage = item.images[0] || "/seed/espresso.svg";
+  const coverImage = item.images[0] || FALLBACK_ITEM_IMAGE;
+  const typeMeta = getListingTypeMeta(item.listing_type);
+  const statusMeta = getItemStatusMeta(item.status);
+  const isAvailable = item.status === "available";
 
   const handleToggleSave = async (e: React.MouseEvent) => {
     e.preventDefault();
@@ -48,6 +48,8 @@ export function ItemCard({ item }: ItemCardProps) {
             : prev.filter((id) => id !== item.id)
         );
         toast.success(data.saved ? "Saved to your list" : "Removed from saved");
+      } else {
+        toast.error("Could not update saved items.");
       }
     } catch {
       toast.error("Could not update saved items.");
@@ -57,9 +59,15 @@ export function ItemCard({ item }: ItemCardProps) {
   };
 
   return (
-    <Card className="group flex flex-col overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-md">
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100 dark:bg-stone-800">
-        <Link href={`/items/${item.id}`} className="block h-full w-full">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-line-strong hover:shadow-raised">
+      {/* Image area */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-surface-sunken">
+        <Link
+          href={`/items/${item.id}`}
+          className="block h-full w-full focus-visible:outline-none"
+          tabIndex={-1}
+          aria-hidden="true"
+        >
           <img
             src={coverImage}
             alt={item.title}
@@ -67,59 +75,73 @@ export function ItemCard({ item }: ItemCardProps) {
           />
         </Link>
 
-        <div className="absolute left-3 top-3 flex items-center gap-1.5">
-          <Badge className="bg-white/95 text-stone-800 shadow-xs backdrop-blur-xs dark:bg-stone-900/90 dark:text-stone-100">
-            {item.listing_type}
+        {/* Listing type badge */}
+        <div className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5">
+          <Badge variant={typeMeta.badge} className="shadow-card">
+            {typeMeta.label}
           </Badge>
-          {item.status === "swapped" && (
-            <Badge variant="secondary" className="bg-stone-900/85 text-white">
-              Swapped
+          {!isAvailable && (
+            <Badge
+              variant={statusMeta.badge}
+              className="border border-line/60 bg-surface/95 shadow-card"
+            >
+              {statusMeta.label}
             </Badge>
           )}
         </div>
 
+        {/* Favourite toggle */}
         <button
           type="button"
           onClick={handleToggleSave}
           disabled={saving}
           aria-label={isSaved ? `Remove ${item.title} from saved` : `Save ${item.title}`}
-          className="absolute right-3 top-3 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white/95 text-stone-600 shadow-xs backdrop-blur-xs transition-colors hover:text-rose-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] dark:bg-stone-900/90 dark:text-stone-300"
+          aria-pressed={isSaved}
+          className="absolute right-2.5 top-2.5 z-10 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-line/80 bg-surface/95 text-ink-muted shadow-card transition-colors hover:border-danger/30 hover:text-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-secondary disabled:opacity-60"
         >
           <Heart
             className={cn(
               "h-4 w-4 transition-colors",
-              isSaved && "fill-rose-500 text-rose-500"
+              isSaved && "fill-danger text-danger"
             )}
           />
         </button>
       </div>
 
-      <div className="flex flex-1 flex-col gap-3 p-5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-xs font-medium text-[#0D9488] dark:text-teal-400">
-            {item.category}
-          </span>
-          <Badge variant="outline" className="shrink-0 text-[11px]">
-            {item.condition}
-          </Badge>
+      {/* Body */}
+      <div className="flex flex-1 flex-col p-3.5">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span className="truncate font-medium text-brand">{item.category}</span>
+          <span className="shrink-0 text-ink-muted">{item.condition}</span>
         </div>
 
-        <div className="space-y-1">
+        <h3 className="mt-1.5 line-clamp-2 min-h-[2.625rem] text-[0.9375rem] font-semibold leading-snug text-ink transition-colors group-hover:text-brand">
           <Link
             href={`/items/${item.id}`}
-            className="line-clamp-1 text-base font-semibold text-stone-900 transition-colors hover:text-[#0D9488] dark:text-stone-100 dark:hover:text-teal-400"
+            className="after:absolute after:inset-0 focus-visible:outline-none"
           >
             {item.title}
           </Link>
-          <p className="flex items-center gap-1 text-xs text-stone-500 dark:text-stone-400">
-            <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        </h3>
+
+        <div className="mt-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-ink-subtle" aria-hidden="true" />
             <span className="truncate">{item.location}</span>
-          </p>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 font-medium">
+            <span
+              className={cn("h-1.5 w-1.5 rounded-full", statusMeta.dot)}
+              aria-hidden="true"
+            />
+            <span className={statusMeta.text}>{statusMeta.label}</span>
+          </span>
         </div>
 
-        <div className="mt-auto flex items-center justify-between gap-2 border-t border-stone-100 pt-3 dark:border-stone-800">
+        {/* Footer — owner */}
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3 text-xs text-ink-muted" style={{ marginTop: "0.875rem" }}>
           <div className="flex min-w-0 items-center gap-2">
-            <Avatar className="h-7 w-7">
+            <Avatar className="h-6 w-6">
               <AvatarImage
                 src={item.owner.avatar_url || undefined}
                 alt={item.owner.full_name}
@@ -128,40 +150,38 @@ export function ItemCard({ item }: ItemCardProps) {
                 {getInitials(item.owner.full_name)}
               </AvatarFallback>
             </Avatar>
-            <span className="truncate text-xs font-medium text-stone-700 dark:text-stone-300">
+            <span className="truncate font-medium text-ink">
               {item.owner.full_name}
             </span>
           </div>
-
-          <div className="flex items-center gap-1.5">
-            <ShareButton
-              itemId={item.id}
-              title={item.title}
-              variant="ghost"
-              size="icon"
-              iconOnly
-              className="h-8 w-8 rounded-lg"
-            />
-            {isOwner ? (
-              <Button asChild size="sm" variant="outline">
-                <Link href={`/items/${item.id}/edit`}>Edit</Link>
-              </Button>
-            ) : (
-              <SwapRequestDialog
-                item={item}
-                triggerLabel={
-                  item.listing_type === "Give away"
-                    ? "Claim"
-                    : item.listing_type === "Lend"
-                    ? "Borrow"
-                    : "Request swap"
-                }
-                triggerSize="sm"
-              />
-            )}
-          </div>
+          <span className="shrink-0 text-ink-subtle">
+            {formatRelativeDate(item.created_at)}
+          </span>
         </div>
       </div>
-    </Card>
+    </article>
+  );
+}
+
+export function ItemCardSkeleton() {
+  return (
+    <div className="flex h-full flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-card">
+      <Skeleton className="aspect-[4/3] w-full rounded-none ring-0" />
+      <div className="flex flex-1 flex-col gap-2.5 p-3.5">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-3.5 w-20" />
+          <Skeleton className="h-3.5 w-12" />
+        </div>
+        <Skeleton className="h-4 w-4/5" />
+        <Skeleton className="h-4 w-1/2" />
+        <div className="mt-2 flex items-center justify-between border-t border-line pt-3">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-6 w-6 rounded-full" />
+            <Skeleton className="h-3.5 w-20" />
+          </div>
+          <Skeleton className="h-3.5 w-10" />
+        </div>
+      </div>
+    </div>
   );
 }

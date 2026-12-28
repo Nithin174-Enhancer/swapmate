@@ -4,27 +4,29 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 cursor-pointer [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold transition-[background-color,border-color,color,box-shadow,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-secondary focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50 cursor-pointer active:translate-y-px [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-[#0D9488] text-white shadow-sm hover:bg-[#0F766E] active:scale-[0.99] dark:bg-teal-500 dark:text-stone-950 dark:hover:bg-teal-400",
+          "bg-brand text-brand-contrast shadow-card hover:bg-brand-hover",
         secondary:
-          "bg-stone-100 text-stone-900 hover:bg-stone-200 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700",
+          "bg-brand-soft text-brand hover:bg-brand-soft/70 dark:hover:bg-brand-soft/80",
         outline:
-          "border border-stone-200 bg-white text-stone-800 shadow-xs hover:bg-stone-50 hover:border-stone-300 dark:border-stone-800 dark:bg-stone-900 dark:text-stone-100 dark:hover:bg-stone-800",
-        ghost:
-          "text-stone-700 hover:bg-stone-100 hover:text-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 dark:hover:text-stone-100",
+          "border border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-sunken",
+        ghost: "text-ink-muted hover:bg-surface-sunken hover:text-ink",
         destructive:
-          "bg-rose-600 text-white shadow-xs hover:bg-rose-700 focus-visible:ring-rose-600",
-        link: "text-[#0D9488] underline-offset-4 hover:underline dark:text-teal-400",
+          "bg-danger text-white shadow-card hover:bg-danger/90 focus-visible:ring-danger dark:text-surface",
+        "destructive-outline":
+          "border border-line bg-surface text-danger hover:border-danger/40 hover:bg-danger-soft",
+        link: "h-auto px-0 text-brand underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-8 rounded-lg px-3 text-xs",
-        lg: "h-12 rounded-xl px-6 text-base",
+        default: "h-10 px-4",
+        sm: "h-8 px-3 text-xs",
+        lg: "h-11 px-5 text-[0.9375rem]",
         icon: "h-10 w-10",
+        "icon-sm": "h-8 w-8",
       },
     },
     defaultVariants: {

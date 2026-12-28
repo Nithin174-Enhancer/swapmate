@@ -52,7 +52,7 @@ export interface SeedItem {
   looking_for: string | null;
   location: string;
   images: string[];
-  status: "available" | "pending" | "swapped" | "unavailable";
+  status: "available" | "pending" | "swapped" | "given" | "borrowed" | "unavailable";
   created_at: string;
 }
 

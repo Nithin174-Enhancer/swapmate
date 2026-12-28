@@ -3,22 +3,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
+  "inline-flex items-center gap-1 whitespace-nowrap rounded-[4px] border px-2 py-0.5 text-xs font-medium leading-5",
   {
     variants: {
       variant: {
-        default:
-          "border-transparent bg-teal-50 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300",
-        secondary:
-          "border-stone-200 bg-stone-100 text-stone-700 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-300",
-        outline:
-          "border-stone-200 bg-white text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300",
-        success:
-          "border-transparent bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300",
-        warning:
-          "border-transparent bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
-        destructive:
-          "border-transparent bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300",
+        default: "border-transparent bg-brand-soft text-brand",
+        secondary: "border-transparent bg-surface-sunken text-ink-muted",
+        outline: "border-line bg-surface text-ink-muted",
+        success: "border-transparent bg-success-soft text-success",
+        warning: "border-transparent bg-warning-soft text-warning",
+        destructive: "border-transparent bg-danger-soft text-danger",
+        swap: "border-transparent bg-type-swap-soft text-type-swap",
+        give: "border-transparent bg-type-give-soft text-type-give",
+        lend: "border-transparent bg-type-lend-soft text-type-lend",
       },
     },
     defaultVariants: {
@@ -28,11 +25,11 @@ const badgeVariants = cva(
 );
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
+  extends React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {}
 
 function Badge({ className, variant, ...props }: BadgeProps) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+  return <span className={cn(badgeVariants({ variant }), className)} {...props} />;
 }
 
 export { Badge, badgeVariants };

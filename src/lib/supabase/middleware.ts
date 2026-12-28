@@ -2,7 +2,15 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/utils";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/items/new"];
+const PROTECTED_PREFIXES = [
+  "/dashboard",
+  "/items/new",
+  "/listings",
+  "/requests",
+  "/saved",
+  "/notifications",
+  "/profile",
+];
 const STALE_DEMO_COOKIE = "swapmate_demo_session";
 
 function isProtectedPath(pathname: string): boolean {

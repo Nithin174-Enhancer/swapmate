@@ -46,7 +46,7 @@ export interface PasswordStrength {
 
 export function getPasswordStrength(password: string): PasswordStrength {
   if (!password) {
-    return { score: 0, label: "Too weak", colorClass: "bg-stone-200 dark:bg-stone-800" };
+    return { score: 0, label: "Too weak", colorClass: "bg-line" };
   }
   let score = 0;
   if (password.length >= 8) score += 1;
@@ -54,10 +54,10 @@ export function getPasswordStrength(password: string): PasswordStrength {
   if (/\d/.test(password)) score += 1;
   if (/[^A-Za-z0-9]/.test(password) || password.length >= 12) score += 1;
 
-  if (score <= 1) return { score: 1, label: "Weak", colorClass: "bg-rose-500" };
-  if (score === 2) return { score: 2, label: "Fair", colorClass: "bg-amber-500" };
-  if (score === 3) return { score: 3, label: "Good", colorClass: "bg-teal-500" };
-  return { score: 4, label: "Strong", colorClass: "bg-teal-600" };
+  if (score <= 1) return { score: 1, label: "Weak", colorClass: "bg-danger" };
+  if (score === 2) return { score: 2, label: "Fair", colorClass: "bg-warning" };
+  if (score === 3) return { score: 3, label: "Good", colorClass: "bg-brand-secondary" };
+  return { score: 4, label: "Strong", colorClass: "bg-success" };
 }
 
 export function buildShareUrls(url: string, title: string) {

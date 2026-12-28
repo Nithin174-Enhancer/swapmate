@@ -1,14 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  Check,
-  Copy,
-  Mail,
-  MessageCircle,
-  Share2,
-  Smartphone,
-} from "lucide-react";
+import { Check, Copy, Mail, MessageCircle, Share2, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,7 +19,7 @@ interface ShareButtonProps {
   itemId: string;
   title: string;
   variant?: "default" | "outline" | "ghost" | "secondary";
-  size?: "default" | "sm" | "lg" | "icon";
+  size?: "default" | "sm" | "lg" | "icon" | "icon-sm";
   iconOnly?: boolean;
   className?: string;
 }
@@ -54,10 +47,7 @@ export function ShareButton({
     setOpen(nextOpen);
   };
 
-  const links = React.useMemo(
-    () => buildShareUrls(shareUrl, title),
-    [shareUrl, title]
-  );
+  const links = React.useMemo(() => buildShareUrls(shareUrl, title), [shareUrl, title]);
 
   const handleCopy = async () => {
     try {
@@ -96,63 +86,63 @@ export function ShareButton({
           aria-label={`Share ${title}`}
           className={className}
         >
-          <Share2 className="h-4 w-4" />
+          <Share2 />
           {!iconOnly && <span>Share</span>}
         </Button>
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Share this item</DialogTitle>
+          <DialogTitle>Share this listing</DialogTitle>
           <DialogDescription>
-            Send &ldquo;{title}&rdquo; to friends or neighbors looking to swap.
+            Send &ldquo;{title}&rdquo; to friends or classmates looking for it.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex items-center gap-2">
           <Input
             readOnly
             value={shareUrl}
             aria-label="Shareable item link"
-            className="text-xs text-stone-600 dark:text-stone-300"
+            className="bg-surface-sunken text-xs text-ink-muted"
           />
           <Button
             type="button"
             variant="secondary"
             onClick={handleCopy}
-            className="shrink-0 gap-1.5"
+            className="shrink-0"
           >
             {copied ? (
               <>
-                <Check className="h-4 w-4 text-[#0D9488]" />
+                <Check className="text-brand" />
                 Copied
               </>
             ) : (
               <>
-                <Copy className="h-4 w-4" />
+                <Copy />
                 Copy
               </>
             )}
           </Button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 pt-2">
+        <div className="grid grid-cols-2 gap-2">
           <a
             href={links.whatsapp}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2.5 rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-50 dark:border-stone-800 dark:text-stone-200 dark:hover:bg-stone-800"
+            className="flex items-center gap-2.5 rounded-md border border-line px-3.5 py-2.5 text-sm font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-sunken"
           >
-            <MessageCircle className="h-4 w-4 text-emerald-600" />
+            <MessageCircle className="h-4 w-4 text-success" aria-hidden="true" />
             WhatsApp
           </a>
           <a
             href={links.twitter}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2.5 rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-50 dark:border-stone-800 dark:text-stone-200 dark:hover:bg-stone-800"
+            className="flex items-center gap-2.5 rounded-md border border-line px-3.5 py-2.5 text-sm font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-sunken"
           >
-            <span className="flex h-4 w-4 items-center justify-center font-bold text-stone-900 dark:text-stone-100">
+            <span className="flex h-4 w-4 items-center justify-center font-bold" aria-hidden="true">
               𝕏
             </span>
             X / Twitter
@@ -161,18 +151,18 @@ export function ShareButton({
             href={links.facebook}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2.5 rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-50 dark:border-stone-800 dark:text-stone-200 dark:hover:bg-stone-800"
+            className="flex items-center gap-2.5 rounded-md border border-line px-3.5 py-2.5 text-sm font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-sunken"
           >
-            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-blue-600 text-[10px] font-bold text-white">
+            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-brand text-[10px] font-bold text-brand-contrast" aria-hidden="true">
               f
             </span>
             Facebook
           </a>
           <a
             href={links.email}
-            className="flex items-center gap-2.5 rounded-xl border border-stone-200 px-3.5 py-2.5 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-50 dark:border-stone-800 dark:text-stone-200 dark:hover:bg-stone-800"
+            className="flex items-center gap-2.5 rounded-md border border-line px-3.5 py-2.5 text-sm font-medium text-ink transition-colors hover:border-line-strong hover:bg-surface-sunken"
           >
-            <Mail className="h-4 w-4 text-stone-600 dark:text-stone-400" />
+            <Mail className="h-4 w-4 text-ink-muted" aria-hidden="true" />
             Email
           </a>
         </div>
@@ -182,9 +172,9 @@ export function ShareButton({
             type="button"
             variant="outline"
             onClick={handleNativeShare}
-            className="mt-1 w-full gap-2"
+            className="w-full"
           >
-            <Smartphone className="h-4 w-4 text-[#0D9488]" />
+            <Smartphone className="text-brand" />
             Share via device menu
           </Button>
         )}

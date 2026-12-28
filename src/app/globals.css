@@ -2,33 +2,140 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* =============================================================================
+   SwapMate design tokens
+   Change the palette here and every component updates globally.
+   ============================================================================= */
 :root {
-  --background: #fafaf9;
-  --foreground: #1c1917;
-  --card: #ffffff;
-  --card-foreground: #1c1917;
-  --muted: #f5f5f4;
-  --muted-foreground: #57534e;
-  --border: #e7e5e4;
-  --primary: #0d9488;
-  --primary-foreground: #ffffff;
-  --ring: #0d9488;
+  /* Brand — Ocean Blue */
+  --brand: #176b87;
+  --brand-hover: #125a72;
+  --brand-secondary: #258eaa;
+  --brand-soft: #e8f5fa;
+  --brand-contrast: #ffffff;
+
+  /* Surfaces */
+  --canvas: #f4fafc;
+  --surface: #ffffff;
+  --surface-sunken: #f8fafc;
+
+  /* Text */
+  --ink: #17232b;
+  --ink-muted: #64748b;
+  --ink-subtle: #94a3b8;
+
+  /* Lines */
+  --line: #e2e8f0;
+  --line-strong: #cbd5e1;
+
+  /* Feedback */
+  --success: #15803d;
+  --success-soft: #ecfdf3;
+  --warning: #b45309;
+  --warning-soft: #fff7ed;
+  --danger: #c0262d;
+  --danger-soft: #fef2f2;
+
+  /* Listing types */
+  --type-swap: #176b87;
+  --type-swap-soft: #e8f5fa;
+  --type-give: #15803d;
+  --type-give-soft: #ecfdf3;
+  --type-lend: #6d4fc2;
+  --type-lend-soft: #f3f0fd;
+
+  /* Elevation */
+  --shadow-card: 0 1px 2px rgba(23, 35, 43, 0.04);
+  --shadow-raised: 0 8px 24px -12px rgba(23, 35, 43, 0.18);
+  --shadow-popover: 0 12px 32px -12px rgba(23, 35, 43, 0.22);
+
+  /* Legacy aliases kept for compatibility */
+  --background: var(--surface);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --muted: var(--surface-sunken);
+  --muted-foreground: var(--ink-muted);
+  --border: var(--line);
+  --primary: var(--brand);
+  --primary-foreground: var(--brand-contrast);
+  --ring: var(--brand-secondary);
 }
 
 .dark {
-  --background: #0c0a09;
-  --foreground: #fafaf9;
-  --card: #1c1917;
-  --card-foreground: #fafaf9;
-  --muted: #292524;
-  --muted-foreground: #a8a29e;
-  --border: #292524;
-  --primary: #14b8a6;
-  --primary-foreground: #042f2e;
-  --ring: #14b8a6;
+  --brand: #4fb3d1;
+  --brand-hover: #6cc3dc;
+  --brand-secondary: #3aa3c2;
+  --brand-soft: #102a35;
+  --brand-contrast: #06161d;
+
+  --canvas: #0b1418;
+  --surface: #111c22;
+  --surface-sunken: #0e181d;
+
+  --ink: #e6eef2;
+  --ink-muted: #94a3b8;
+  --ink-subtle: #64748b;
+
+  --line: #1f2e37;
+  --line-strong: #2d3f4a;
+
+  --success: #4ade80;
+  --success-soft: #0f2a1b;
+  --warning: #fbbf24;
+  --warning-soft: #2b2110;
+  --danger: #f87171;
+  --danger-soft: #2d1416;
+
+  --type-swap: #4fb3d1;
+  --type-swap-soft: #102a35;
+  --type-give: #4ade80;
+  --type-give-soft: #0f2a1b;
+  --type-lend: #b4a2f0;
+  --type-lend-soft: #1f1a36;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-raised: 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+  --shadow-popover: 0 12px 32px -12px rgba(0, 0, 0, 0.7);
 }
 
 @theme inline {
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-secondary: var(--brand-secondary);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-contrast: var(--brand-contrast);
+
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-sunken: var(--surface-sunken);
+
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+
+  --color-type-swap: var(--type-swap);
+  --color-type-swap-soft: var(--type-swap-soft);
+  --color-type-give: var(--type-give);
+  --color-type-give-soft: var(--type-give-soft);
+  --color-type-lend: var(--type-lend);
+  --color-type-lend-soft: var(--type-lend-soft);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-raised: var(--shadow-raised);
+  --shadow-popover: var(--shadow-popover);
+
+  /* Legacy aliases */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -39,27 +146,79 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-ring: var(--ring);
+
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 @layer base {
   * {
-    border-color: var(--border);
+    border-color: var(--line);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
-    background-color: var(--background);
-    color: var(--foreground);
+    background-color: var(--surface);
+    color: var(--ink);
     font-family: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+  }
+
+  ::selection {
+    background-color: var(--brand-soft);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brand-secondary);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Consistent page container */
+  .container-page {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 80rem;
+    padding-inline: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .container-page {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .container-page {
+      padding-inline: 2rem;
+    }
+  }
+
+  .eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--brand);
   }
 }
 
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -68,5 +227,17 @@
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.35s ease-out both;
+  animation: fadeIn 0.3s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
 }
