@@ -343,7 +343,6 @@ function mapSupabaseSwapRequest(row: Record<string, unknown>): SwapRequestWithDe
     : undefined;
 
   const createdAt = String(row.created_at);
-  const defaultExpiry = new Date(new Date(createdAt).getTime() + 60 * 60 * 1000).toISOString();
 
   return {
     id: String(row.id),
@@ -354,7 +353,7 @@ function mapSupabaseSwapRequest(row: Record<string, unknown>): SwapRequestWithDe
     message: String(row.message || ""),
     status: row.status as SwapRequest["status"],
     created_at: createdAt,
-    expires_at: row.expires_at ? String(row.expires_at) : defaultExpiry,
+    expires_at: row.expires_at ? String(row.expires_at) : null,
     owner_handover_confirmed_at: row.owner_handover_confirmed_at
       ? String(row.owner_handover_confirmed_at)
       : null,
@@ -459,7 +458,6 @@ export async function createSwapRequest(
       item_id: input.item_id,
       requester_id: userId,
       offered_item_id: offeredItemId,
-      request_type: target.listing_type,
       message: input.message,
       status: "pending",
     })

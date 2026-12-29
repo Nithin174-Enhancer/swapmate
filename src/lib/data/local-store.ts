@@ -409,6 +409,7 @@ export function localPerformSwapAction(
   const nowIso = new Date().toISOString();
   const isExpired =
     (req.status === "pending" || req.status === "accepted") &&
+    req.expires_at !== null &&
     new Date(req.expires_at).getTime() <= Date.now();
 
   if (isExpired) {

@@ -61,7 +61,7 @@ export interface SwapRequest {
   message: string;
   status: SwapRequestStatus;
   created_at: string;
-  expires_at: string;
+  expires_at: string | null;
   owner_handover_confirmed_at: string | null;
   requester_handover_confirmed_at: string | null;
   owner_return_confirmed_at: string | null;

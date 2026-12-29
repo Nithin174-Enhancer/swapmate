@@ -86,7 +86,7 @@ export function toSwapWorkflowError(
 
   if (code === "PGRST202") {
     return new SwapWorkflowError(
-      "Swap workflow RPC is not installed yet. Apply Migration 002 in Supabase.",
+      "Request actions are temporarily unavailable while we complete a system update. Please try again shortly.",
       503,
       code
     );

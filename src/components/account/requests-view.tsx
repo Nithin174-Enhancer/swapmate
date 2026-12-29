@@ -81,7 +81,7 @@ function ExpiryBadge({
     return null;
   }
 
-  if (nowMs === null) {
+  if (nowMs === null || !req.expires_at) {
     return null;
   }
 
@@ -336,6 +336,7 @@ export function RequestsView({
                 const ownerReturnDone = Boolean(req.owner_return_confirmed_at);
                 const isExpiredNow =
                   nowMs !== null &&
+                  req.expires_at !== null &&
                   (req.status === "pending" || req.status === "accepted") &&
                   new Date(req.expires_at).getTime() <= nowMs;
 
@@ -591,6 +592,7 @@ export function RequestsView({
                 const reqReturnDone = Boolean(req.requester_return_confirmed_at);
                 const isExpiredNow =
                   nowMs !== null &&
+                  req.expires_at !== null &&
                   (req.status === "pending" || req.status === "accepted") &&
                   new Date(req.expires_at).getTime() <= nowMs;
                 const owner = req.owner || req.item.owner;
