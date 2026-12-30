@@ -1,8 +1,11 @@
 -- =============================================================================
 -- Migration 002: Swap / Give away / Lend Workflows, 1-Hour Expiry,
 -- Dual Confirmation, Exact Constraint & Index Verification, Consistent Locking,
--- Hardened RLS, and Mandatory Supabase pg_cron Background Expiry
+-- Hardened RLS, Item Integrity Guards (F1-F4), Grace Expiry (F5),
+-- Single-Transaction Execution (F6), and Mandatory Supabase pg_cron Expiry
 -- =============================================================================
+
+begin;
 
 -- -----------------------------------------------------------------------------
 -- 1. Strict pre-flight checks (abort without modifying existing data)
@@ -312,8 +315,15 @@ begin
   end if;
 end $$;
 
+-- F5: Preserve created_at + 1 hour for historical rows, and give existing
+-- pre-migration active ('pending', 'accepted') rows a 1-hour grace period
+-- from migration time. All new rows strictly use created_at + 1 hour.
 update public.swap_requests
-set expires_at = created_at + interval '1 hour'
+set expires_at = case
+  when status in ('pending', 'accepted')
+    then greatest(created_at + interval '1 hour', now() + interval '1 hour')
+  else created_at + interval '1 hour'
+end
 where expires_at is null;
 
 alter table public.swap_requests
@@ -626,8 +636,246 @@ begin
 end $$;
 
 -- -----------------------------------------------------------------------------
--- 5. Triggers: item-first FOR UPDATE locking on INSERT + immutable UPDATE lock
+-- 5. Triggers & FK hardening:
+--    - F1: Pin new items to 'available'; revoke direct UPDATE(status) + RPC
+--    - F2: Lock items.listing_type while requests exist
+--    - F3: ON DELETE RESTRICT on offered_item_id + explicit guarded nullify
+--    - F4: Block deleting items in active/completed transactions
+--    - Item-first FOR UPDATE locking on INSERT + immutable UPDATE lock
 -- -----------------------------------------------------------------------------
+
+-- F3: Replace offered_item_id FK with ON DELETE RESTRICT so PostgreSQL never
+-- runs an implicit RI SET NULL UPDATE that fights swap_requests_before_update().
+do $$
+declare
+  v_fk record;
+begin
+  select c.conname, c.confdeltype
+  into v_fk
+  from pg_catalog.pg_constraint c
+  join pg_catalog.pg_attribute a
+    on a.attrelid = c.conrelid
+   and a.attnum = c.conkey[1]
+  where c.conrelid = 'public.swap_requests'::regclass
+    and c.contype = 'f'
+    and array_length(c.conkey, 1) = 1
+    and a.attname = 'offered_item_id';
+
+  if not found then
+    alter table public.swap_requests
+      add constraint swap_requests_offered_item_id_fkey
+      foreign key (offered_item_id) references public.items(id) on delete restrict;
+  elsif v_fk.conname = 'swap_requests_offered_item_id_fkey' and v_fk.confdeltype = 'r' then
+    raise notice 'Preserving exact FK "%" (ON DELETE RESTRICT) on public.swap_requests.offered_item_id.', v_fk.conname;
+  elsif v_fk.confdeltype in ('n', 'a', 'r') then
+    raise notice 'Replacing FK "%" (confdeltype=%) with swap_requests_offered_item_id_fkey ON DELETE RESTRICT.',
+      v_fk.conname, v_fk.confdeltype;
+    execute format('alter table public.swap_requests drop constraint %I', v_fk.conname);
+    alter table public.swap_requests
+      add constraint swap_requests_offered_item_id_fkey
+      foreign key (offered_item_id) references public.items(id) on delete restrict;
+  else
+    raise exception 'Unexpected FK "%" (confdeltype=%) on public.swap_requests.offered_item_id. Manual review required.',
+      v_fk.conname, v_fk.confdeltype;
+  end if;
+end $$;
+
+-- F1a: Force every newly inserted item to start as 'available'
+create or replace function public.items_before_insert_defaults()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+begin
+  new.status := 'available';
+  return new;
+end;
+$$;
+
+revoke all on function public.items_before_insert_defaults() from public, anon, authenticated;
+
+drop trigger if exists trg_items_before_insert_defaults on public.items;
+create trigger trg_items_before_insert_defaults
+  before insert on public.items
+  for each row execute procedure public.items_before_insert_defaults();
+
+-- F2: Prevent changing listing_type after requests exist (serialized on Level 1 items lock)
+create or replace function public.items_before_update_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+begin
+  if new.listing_type is distinct from old.listing_type then
+    if exists (
+      select 1 from public.swap_requests sr
+      where sr.item_id = old.id
+    ) then
+      raise exception 'Listing type cannot be changed after requests exist for this item. Create a new listing instead.';
+    end if;
+
+    if exists (
+      select 1 from public.swap_requests sr
+      where sr.offered_item_id = old.id
+        and sr.status in ('pending', 'accepted', 'borrowed')
+    ) then
+      raise exception 'Listing type cannot be changed while this item is offered in an active swap request.';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.items_before_update_guard() from public, anon, authenticated;
+
+drop trigger if exists trg_items_before_update_guard on public.items;
+create trigger trg_items_before_update_guard
+  before update on public.items
+  for each row execute procedure public.items_before_update_guard();
+
+-- F3 + F4: Prevent deleting items in active/completed transactions or pending offered swaps;
+-- safely nullify offered_item_id on all historical cancelled/declined Swap rows referencing old.id.
+create or replace function public.items_before_delete_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+declare
+  v_lock_id uuid;
+begin
+  if old.status in ('pending', 'borrowed') then
+    raise exception 'Cannot delete an item while it is reserved or borrowed in an active transaction.';
+  end if;
+
+  if exists (
+    select 1 from public.swap_requests sr
+    where sr.status in ('accepted', 'borrowed', 'completed')
+      and (sr.item_id = old.id or sr.offered_item_id = old.id)
+  ) then
+    raise exception 'Cannot delete an item with accepted, borrowed, or completed transaction history. Mark it unavailable instead.';
+  end if;
+
+  if exists (
+    select 1 from public.swap_requests sr
+    where sr.status = 'pending'
+      and sr.offered_item_id = old.id
+  ) then
+    raise exception 'Cancel your pending swap request before deleting this offered item.';
+  end if;
+
+  -- Level 2: Lock all historical cancelled/declined Swap rows referencing this offered item
+  for v_lock_id in
+    select id
+    from public.swap_requests
+    where offered_item_id = old.id
+      and status in ('cancelled', 'declined')
+    order by id
+    for update
+  loop
+    null;
+  end loop;
+
+  begin
+    perform pg_catalog.set_config('swapmate.nullifying_deleted_item', 'on', true);
+    update public.swap_requests
+    set offered_item_id = null
+    where offered_item_id = old.id
+      and status in ('cancelled', 'declined');
+    perform pg_catalog.set_config('swapmate.nullifying_deleted_item', 'off', true);
+  exception when others then
+    perform pg_catalog.set_config('swapmate.nullifying_deleted_item', 'off', true);
+    raise;
+  end;
+
+  return old;
+end;
+$$;
+
+revoke all on function public.items_before_delete_guard() from public, anon, authenticated;
+
+drop trigger if exists trg_items_before_delete_guard on public.items;
+create trigger trg_items_before_delete_guard
+  before delete on public.items
+  for each row execute procedure public.items_before_delete_guard();
+
+-- F1b: Revoke table-level UPDATE first so column-level GRANT strictly excludes status/owner_id/id/created_at
+revoke update on public.items from anon, authenticated;
+grant update (
+  title,
+  description,
+  category,
+  condition,
+  listing_type,
+  looking_for,
+  location,
+  images
+) on public.items to authenticated;
+
+-- F1c: Narrow RPC for owners toggling available <-> unavailable only (blocks pending/accepted/borrowed)
+create or replace function public.set_item_availability(
+  p_item_id uuid,
+  p_status text
+)
+returns public.items
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+declare
+  v_uid uuid;
+  v_item public.items%rowtype;
+begin
+  v_uid := auth.uid();
+  if v_uid is null then
+    raise exception 'Authentication required.';
+  end if;
+
+  if p_status not in ('available', 'unavailable') then
+    raise exception 'Invalid item status. Owners may only set available or unavailable.';
+  end if;
+
+  -- Level 1 lock (consistent with Migration 002 lock order)
+  select * into v_item
+  from public.items
+  where id = p_item_id
+  for update;
+
+  if not found then
+    raise exception 'Item not found.';
+  end if;
+
+  if v_item.owner_id <> v_uid then
+    raise exception 'You can only update your own listings.';
+  end if;
+
+  if v_item.status not in ('available', 'unavailable') then
+    raise exception 'Cannot change item status while it is "%".', v_item.status;
+  end if;
+
+  if exists (
+    select 1 from public.swap_requests sr
+    where sr.status in ('pending', 'accepted', 'borrowed')
+      and (sr.item_id = v_item.id or sr.offered_item_id = v_item.id)
+  ) then
+    raise exception 'Cannot change item status while it has pending, accepted, or borrowed requests.';
+  end if;
+
+  update public.items
+  set status = p_status
+  where id = v_item.id
+  returning * into v_item;
+
+  return v_item;
+end;
+$$;
+
+revoke all on function public.set_item_availability(uuid, text) from public, anon;
+grant execute on function public.set_item_availability(uuid, text) to authenticated;
+
 create or replace function public.swap_requests_before_insert()
 returns trigger
 language plpgsql
@@ -727,6 +975,8 @@ begin
 end;
 $$;
 
+revoke all on function public.swap_requests_before_insert() from public, anon, authenticated;
+
 drop trigger if exists trg_swap_requests_before_insert on public.swap_requests;
 create trigger trg_swap_requests_before_insert
   before insert on public.swap_requests
@@ -742,7 +992,18 @@ begin
   new.id := old.id;
   new.item_id := old.item_id;
   new.requester_id := old.requester_id;
-  new.offered_item_id := old.offered_item_id;
+
+  -- F3: Allow clearing offered_item_id strictly when triggered by
+  -- items_before_delete_guard() for historical cancelled/declined Swap rows.
+  if new.offered_item_id is null
+     and old.offered_item_id is not null
+     and old.status in ('cancelled', 'declined')
+     and coalesce(current_setting('swapmate.nullifying_deleted_item', true), '') = 'on' then
+    new.offered_item_id := null;
+  else
+    new.offered_item_id := old.offered_item_id;
+  end if;
+
   new.request_type := old.request_type;
   new.created_at := old.created_at;
   new.expires_at := old.expires_at;
@@ -769,6 +1030,8 @@ begin
   return new;
 end;
 $$;
+
+revoke all on function public.swap_requests_before_update() from public, anon, authenticated;
 
 drop trigger if exists trg_swap_requests_before_update on public.swap_requests;
 create trigger trg_swap_requests_before_update
@@ -1335,3 +1598,5 @@ begin
   raise notice 'Verified single active pg_cron job "expire-swapmate-requests" (schema="%", schedule="%", command="%").',
     v_ext_schema, v_job_schedule, v_job_command;
 end $$;
+
+commit;

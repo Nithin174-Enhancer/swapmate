@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { deleteItem, getCurrentUser, getItemById, updateItem } from "@/lib/data/repository";
+import { toSwapWorkflowError } from "@/lib/swap-errors";
 import { itemSchema } from "@/lib/validations";
 
 const ownerStatusSchema = z.enum(["available", "unavailable"]);
@@ -66,11 +67,32 @@ export async function PATCH(
       );
     }
 
-    const updated = await updateItem(user.id, id, parsed.data);
+    const patchData =
+      parsed.data.status !== undefined && parsed.data.status === existing.status
+        ? { ...parsed.data, status: undefined }
+        : parsed.data;
+
+    const hasEditableFields = Object.entries(patchData).some(
+      ([key, value]) => key !== "status" && value !== undefined
+    );
+    if (hasEditableFields && patchData.status !== undefined) {
+      return NextResponse.json(
+        {
+          error:
+            "Update item details and availability status in separate requests so changes are applied atomically.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const updated = await updateItem(user.id, id, patchData);
     return NextResponse.json({ item: updated });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to update item.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const mapped = toSwapWorkflowError(err, "Failed to update item.");
+    return NextResponse.json(
+      { error: mapped.message, code: mapped.code },
+      { status: mapped.status }
+    );
   }
 }
 
@@ -85,10 +107,24 @@ export async function DELETE(
 
   const { id } = await context.params;
   try {
+    const existing = await getItemById(id);
+    if (!existing) {
+      return NextResponse.json({ error: "Item not found." }, { status: 404 });
+    }
+    if (existing.owner_id !== user.id) {
+      return NextResponse.json(
+        { error: "You can only delete your own listings." },
+        { status: 403 }
+      );
+    }
+
     await deleteItem(user.id, id);
     return NextResponse.json({ ok: true });
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to delete item.";
-    return NextResponse.json({ error: message }, { status: 403 });
+    const mapped = toSwapWorkflowError(err, "Failed to delete item.");
+    return NextResponse.json(
+      { error: mapped.message, code: mapped.code },
+      { status: mapped.status }
+    );
   }
 }

@@ -235,28 +235,63 @@ export async function updateItem(
   const supabase = await createClient();
   if (!supabase) throw new Error("Supabase client unavailable.");
 
-  const { data, error } = await supabase
-    .from("items")
-    .update({
-      ...(input.title !== undefined ? { title: input.title } : {}),
-      ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.category !== undefined ? { category: input.category } : {}),
-      ...(input.condition !== undefined ? { condition: input.condition } : {}),
-      ...(input.listing_type !== undefined ? { listing_type: input.listing_type } : {}),
-      ...(input.looking_for !== undefined
-        ? { looking_for: input.looking_for?.trim() || null }
-        : {}),
-      ...(input.location !== undefined ? { location: input.location } : {}),
-      ...(input.images !== undefined ? { images: input.images } : {}),
-      ...(input.status !== undefined ? { status: input.status } : {}),
-    })
-    .eq("id", itemId)
-    .eq("owner_id", userId)
-    .select("*, owner:profiles!items_owner_id_fkey(id, full_name, avatar_url, location)")
-    .single();
+  const patchFields: Record<string, unknown> = {
+    ...(input.title !== undefined ? { title: input.title } : {}),
+    ...(input.description !== undefined ? { description: input.description } : {}),
+    ...(input.category !== undefined ? { category: input.category } : {}),
+    ...(input.condition !== undefined ? { condition: input.condition } : {}),
+    ...(input.listing_type !== undefined ? { listing_type: input.listing_type } : {}),
+    ...(input.looking_for !== undefined
+      ? { looking_for: input.looking_for?.trim() || null }
+      : {}),
+    ...(input.location !== undefined ? { location: input.location } : {}),
+    ...(input.images !== undefined ? { images: input.images } : {}),
+  };
 
-  if (error || !data) throw new Error(error?.message || "Failed to update listing.");
-  return mapSupabaseItem(data as Record<string, unknown>);
+  const hasEditableFields = Object.keys(patchFields).length > 0;
+  if (hasEditableFields && input.status !== undefined) {
+    throw new SwapWorkflowError(
+      "Update item details and availability status in separate requests so changes are applied atomically.",
+      400
+    );
+  }
+
+  let updatedItem: ItemWithOwner | null = null;
+
+  if (hasEditableFields) {
+    const { data, error } = await supabase
+      .from("items")
+      .update(patchFields)
+      .eq("id", itemId)
+      .eq("owner_id", userId)
+      .select("*, owner:profiles!items_owner_id_fkey(id, full_name, avatar_url, location)")
+      .single();
+
+    if (error || !data) {
+      throw toSwapWorkflowError(error, "Failed to update listing.");
+    }
+    updatedItem = mapSupabaseItem(data as Record<string, unknown>);
+  } else if (input.status !== undefined) {
+    const { error: statusError } = await supabase.rpc("set_item_availability", {
+      p_item_id: itemId,
+      p_status: input.status,
+    });
+
+    if (statusError) {
+      throw toSwapWorkflowError(statusError, "Failed to update listing status.");
+    }
+
+    updatedItem = await getItemById(itemId);
+  }
+
+  if (!updatedItem) {
+    updatedItem = await getItemById(itemId);
+  }
+  if (!updatedItem) {
+    throw new SwapWorkflowError("Item not found.", 404);
+  }
+
+  return updatedItem;
 }
 
 export async function deleteItem(userId: string, itemId: string): Promise<void> {
@@ -274,7 +309,9 @@ export async function deleteItem(userId: string, itemId: string): Promise<void> 
     .eq("id", itemId)
     .eq("owner_id", userId);
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    throw toSwapWorkflowError(error, "Failed to delete listing.");
+  }
 }
 
 export async function getSavedItemIds(userId: string): Promise<string[]> {
